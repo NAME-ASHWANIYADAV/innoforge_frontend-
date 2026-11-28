@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INNOFORGE console</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23071626'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='17' fill='%234D9FDC' text-anchor='middle'%3EIF%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="#/home">
+      <span class="brand-mark">IF</span>
+      <span class="brand-name">INNOFORGE<small>coding task factory</small></span>
+    </a>
+    <p class="brand-line">Built for the Innodata AI Hackathon 2026 &mdash; every task convicted, never trusted.</p>
+    <nav>
+      <a href="#/home" data-nav="home" data-num="01">Workspace</a>
+      <a href="#/pipeline" data-nav="pipeline" data-num="02">Pipeline</a>
+      <a href="#/repos" data-nav="repos" data-num="03">Repositories</a>
+      <a href="#/runs" data-nav="runs" data-num="04">Runs</a>
+      <a href="#/ledger" data-nav="ledger" data-num="05">Ledger</a>
+      <a href="#/claims" data-nav="claims" data-num="06">Claims</a>
+      <a href="#/method" data-nav="method" data-num="07">Method</a>
+      <a href="#/config" data-nav="config" data-num="08">Settings</a>
+      <a href="#/about" data-nav="about" data-num="09">Submission</a>
+    </nav>
+    <div class="rail-foot">
+      <div id="railJobs" class="rail-jobs"></div>
+      <div class="rail-ver" id="railVer"></div>
+      <div class="rail-credit">powered by the GAUNTLET pipeline</div>
+    </div>
+  </aside>
+  <main id="view" tabindex="-1"></main>
+</div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
