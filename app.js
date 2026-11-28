@@ -53,8 +53,7 @@ function pageFoot() {
   return el("div", { class: "page-foot" },
     el("span", {}, `INNOFORGE console${APP_VERSION ? " v" + APP_VERSION : ""}`),
     el("span", {}, "powered by the GAUNTLET pipeline"),
-    el("span", {}, "built for the Innodata AI Hackathon 2026"),
-    el("a", { href: "#/about" }, "submission dossier"));
+    el("span", {}, "built for the Innodata AI Hackathon 2026"));
 }
 
 /* click-to-sort for any rendered table: string-aware, number-aware */
