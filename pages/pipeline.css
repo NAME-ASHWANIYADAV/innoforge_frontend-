@@ -1,0 +1,42 @@
+/* ============================================================================
+   Pipeline page - only what the component layer does not already provide.
+   Tokens only: no raw colour, no size outside the scale.
+   ========================================================================= */
+
+/* The state chips sit between the toolbar and the table and need the same
+   rhythm as the toolbar above them. */
+.pipe-states { margin-bottom: var(--space-4); }
+
+/* An inline identifier outside a table cell or a mono deflist: candidate ids,
+   engines, repo names, stage names, reason codes, cost and wall figures. */
+.pipe-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  overflow-wrap: anywhere;
+}
+
+/* A two-line cell: the measurement on top, its qualifier underneath. Keeps a
+   dense row readable without a second column. */
+.pipe-cell { display: block; min-width: 0; }
+.pipe-sub {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* The micro-label above a command or a code list inside the drawer. */
+.pipe-label {
+  font-size: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* The single explanatory line a drawer is allowed. */
+.pipe-note {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-snug);
+  color: var(--color-text-secondary);
+}

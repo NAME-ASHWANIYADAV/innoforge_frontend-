@@ -1,0 +1,132 @@
+/* ============================================================================
+   Method page - the stage explorer.
+   Only what the component layer has no arrangement for: the list/detail split,
+   the stage picker, and the two monospace tag styles. Tokens only: no raw
+   colour, no value outside the scale, no gradient.
+   ========================================================================= */
+
+/* Narrow picker, wide detail. Collapses at the same breakpoint as .split so
+   the picker sits above the detail on a phone. */
+.method-split {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+}
+@media (max-width: 1023px) {
+  .method-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --------------------------------------------------------- stage picker --- */
+.method-list-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.method-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* The S-number keeps its own column so titles of different lengths align. */
+.method-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  background: var(--color-surface);
+  border: var(--border-hairline);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+  transition: var(--transition-colors);
+}
+.method-stage:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+.method-stage[aria-pressed="true"],
+.method-stage[aria-pressed="true"]:hover {
+  border-color: var(--color-accent);
+  background: var(--color-selected-surface);
+  color: var(--color-text);
+}
+.method-stage-sn {
+  grid-row: span 2;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  color: var(--color-text-muted);
+}
+.method-stage[aria-pressed="true"] .method-stage-sn { color: var(--color-accent-text); }
+.method-stage-title {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+}
+.method-stage-meta {
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  line-height: var(--leading-snug);
+}
+
+/* --------------------------------------------------------- stage detail --- */
+.method-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* The flex gap owns the rhythm here; the section header's own margins would
+   double it. */
+.method-detail .section-head { margin: 0; }
+/* The stage name is the h2 here; the sub-sections under it step down a size so
+   the column has a readable hierarchy. */
+/* h3 sizing now comes from .section-title-h3 in components.css */
+.method-detail .table-host { margin-bottom: 0; }
+.method-cmds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A numbered process reads as steps, so it keeps its numbers. */
+.method-steps {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-body-sm);
+}
+.method-steps li {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-secondary);
+  line-height: var(--leading-normal);
+}
+.method-steps li:last-child { margin-bottom: 0; }
+.method-steps li::marker {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+}
+
+/* ------------------------------------------------------------ mono bits --- */
+.method-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  overflow-wrap: anywhere;
+}
+.method-tag {
+  padding: var(--chip-pad-y) var(--chip-pad-x);
+  border: var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}

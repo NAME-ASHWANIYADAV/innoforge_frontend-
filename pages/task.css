@@ -1,0 +1,85 @@
+/* ============================================================================
+   Task detail - the only rules the certificate page needs beyond the component
+   layer. Tokens only: no raw colour, no off-scale size, no new component.
+   ========================================================================= */
+
+/* A monospace identifier or value outside a table cell (defLists, drawers,
+   wrapped lists). The components' own `mono` options cover table cells. */
+.tk-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  overflow-wrap: anywhere;
+}
+
+/* A stack of monospace strings: survivor ids, stripped hunks, the test ids
+   covering one requirement. One per line so a long id never pushes a table
+   sideways. */
+.tk-list {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  min-width: 0;
+}
+.tk-list > * {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The file viewer sits on its own now rather than under a tab strip, so it
+   needs the border and radius the shared .viewer rule drops on its top edge. */
+.tk-file-view { display: flex; flex-direction: column; }
+.tk-file-view .viewer {
+  border-top: var(--border-hairline);
+  border-radius: var(--radius-md);
+}
+.tk-file-view .file-meta { flex-wrap: wrap; gap: var(--space-3); }
+
+/* ----------------------------------------------------------------------------
+   Calibration band meter
+   app.css draws the track, the dashed buyer window and the measured bar; the
+   positions used to ride in on inline styles. The scale (0 / 2 / 70 / 100) and
+   the 2-70% window are fixed design, so they belong here. Only the measured
+   bar is data: task.js passes it as --tk-band-lo / --tk-band-w.
+   ------------------------------------------------------------------------- */
+.tk-band .tk-tick-min { left: 0%; }
+.tk-band .tk-tick-lo { left: 2%; }
+.tk-band .tk-tick-hi { left: 70%; }
+.tk-band .tk-tick-max { right: 0; }
+.tk-band .window { left: 2%; width: 68%; }
+.tk-band .measured {
+  left: var(--tk-band-lo, 0%);
+  width: var(--tk-band-w, 0%);
+}
+
+/* ----------------------------------------------------------------------------
+   Gate checklist on a phone
+   The checklist used to be a flex list that app.css stacked below 720px. It is
+   a dataTable now, so the equivalent rule lives here: each row becomes a block
+   and every cell carries its own column label (dataTable writes data-label on
+   every <td>). Five columns cannot be read at 360px any other way.
+   ------------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  .tk-gate-table .table-scroll-owned { overflow-x: hidden; }
+  .tk-gate-table .data-table thead { display: none; }
+  .tk-gate-table .data-table tbody tr {
+    display: block;
+    padding: var(--space-2) 0;
+    border-bottom: var(--border-hairline);
+  }
+  .tk-gate-table .data-table tbody tr:last-child { border-bottom: 0; }
+  .tk-gate-table .data-table tbody td {
+    display: flex; align-items: baseline;
+    justify-content: space-between; gap: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 0;
+  }
+  .tk-gate-table .data-table tbody td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--color-text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+}

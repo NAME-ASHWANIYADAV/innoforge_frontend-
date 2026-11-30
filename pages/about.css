@@ -1,0 +1,3 @@
+/* Submission page. The document itself is rendered by the shared .md rules
+   in app.css; this file only places the path row above it. */
+.about-path { margin-bottom: var(--space-4); }

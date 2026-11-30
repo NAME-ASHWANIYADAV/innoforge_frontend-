@@ -1,0 +1,151 @@
+/* ============================================================================
+   Ledger page — only what the component layer does not already cover.
+   Tokens only: no raw colour, no size outside the scale.
+   ========================================================================= */
+
+/* ---------------------------------------------------------------- taxonomy ---
+   A dense reason-code breakdown that doubles as the table's filter. Rows are
+   laid out in columns so a long taxonomy stays inside one viewport instead of
+   turning into a chart the page has to scroll past.                          */
+.tax-grid {
+  display: grid;
+  gap: var(--space-1) var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.tax-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 34px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--text-body-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-colors);
+}
+.tax-row:hover { background: var(--color-hover-surface); color: var(--color-text); }
+.tax-row[aria-pressed="true"] {
+  background: var(--color-selected-surface);
+  border-color: var(--color-accent-line);
+  color: var(--color-text);
+}
+.tax-row:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+
+.tax-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the rail, and the measured share of the busiest code inside it */
+.tax-meter {
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  overflow: hidden;
+}
+.tax-fill {
+  display: block;
+  height: 100%;
+  width: var(--w, 0%);
+  border-radius: var(--radius-full);
+  background: var(--color-error);
+}
+/* colour means verdict: an accept-only code reads as success, not as discard */
+.tax-row.is-accept .tax-fill { background: var(--color-success); }
+
+.tax-n {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-text);
+}
+
+/* ------------------------------------------------------------------- notes --- */
+/* a one-line honest note where a capability is absent, inside the drawer */
+.led-note {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+/* the same note on the page surface, where it needs to clear the toolbar
+   below it (.page-body gives its children no gap of their own) */
+.led-note-page { margin: 0 0 var(--space-3); }
+
+/* the timeline is capped; this says by how much, in the page's own numbers */
+.led-more {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* a candidate id is one token: let the table scroll rather than hyphenate it */
+.led-id { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- timeline ---
+   activityTimeline wraps a row in .timeline-link only when the item has an
+   href, and the component's row layout hangs off that wrapper. A ledger event
+   with no certificate has nowhere to link, so the page marks those rows and
+   gives them the same single-line treatment.                                 */
+.timeline-item.led-tl-plain {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-1);
+}
+.timeline-item.led-tl-plain > * { display: block; padding: 0; }
+.timeline-item.led-tl-plain > .timeline-dot { flex: none; }
+.timeline-item.led-tl-plain > .timeline-main { flex: 1; min-width: 0; }
+.timeline-item.led-tl-plain > .timeline-when { flex: none; }
+
+/* an identifier inside a timeline row, which has no mono treatment of its own */
+.mono-id {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  overflow-wrap: anywhere;
+}
+
+/* The toolbar's clear control is built once and hidden until a filter is set;
+   .btn sets display, so [hidden] alone would not win. */
+.toolbar .btn.led-hidden { display: none; }
+
+@media (max-width: 720px) {
+  .tax-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On a phone the metrics, the reason taxonomy, a search field and four
+   selects filled the whole first screen before a single event was visible.
+   The taxonomy is a filter control, not the content, so it collapses behind
+   a disclosure and the events start near the top. */
+@media (max-width: 720px) {
+  .led-tax-fold { margin-bottom: var(--space-4); }
+  .led-tax-fold > summary {
+    display: flex; align-items: center; gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-hairline); border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    font-size: var(--text-body-sm); color: var(--color-text-secondary);
+    cursor: pointer; list-style: none;
+  }
+  .led-tax-fold > summary::-webkit-details-marker { display: none; }
+  .led-tax-fold[open] > summary { margin-bottom: var(--space-3); }
+  /* the summary already names it; the full header would say it twice */
+  .led-tax-fold > .section-head { display: none; }
+  /* two compact rows instead of four stacked full-width selects */
+  .toolbar-filters .filter-select { flex: 1 1 calc(50% - var(--space-2)); min-width: 0; }
+}
+/* the fold is a phone affordance only: on a laptop the taxonomy is always
+   visible and the summary row would be noise */
+@media (min-width: 721px) {
+  .led-tax-fold > summary { display: none; }
+}

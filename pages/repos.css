@@ -1,0 +1,30 @@
+/* ============================================================================
+   Repositories page - the three arrangements the component layer does not
+   already cover. Tokens only. Every class is prefixed so it cannot collide
+   with another page's rules, and each one refines a shared utility rather than
+   replacing it, so the page still reads correctly if this file is absent.
+   ========================================================================= */
+
+/* A config path is long and uninteresting past its tail, but it is an
+   identifier, so it is clipped rather than wrapped. Pairs with .truncate; the
+   full value stays available through the cell's title attribute. */
+.repo-src {
+  display: block;
+  max-width: 34ch;          /* a text measure, like --measure-prose */
+}
+
+/* The one line of prose the drawer gets: why this repository reads as it does.
+   Pairs with .sub, which already sets the colour and the zero margin. */
+.repo-note {
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-snug);
+}
+
+/* A wrapping run of identifiers - certified task links, quarantined test node
+   ids. Pairs with .cluster; the column gap is widened so neighbouring ids stay
+   distinguishable without a separator. */
+.repo-ids {
+  gap: var(--space-2) var(--space-4);
+  align-items: baseline;
+}
+.repo-ids > * { overflow-wrap: anywhere; }

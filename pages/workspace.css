@@ -1,0 +1,73 @@
+/* ============================================================================
+   Workspace page — only the arrangements the component layer does not already
+   provide. Tokens only: no raw colour, and no size off the scale except the
+   sparkline's bar geometry, which is explained where it is written.
+   Every class is ws-* so nothing here can leak into another page.
+   ========================================================================= */
+
+/* ------------------------------------------------------------ health strip --
+   One line that answers "is the factory healthy?" before anything else. It is
+   a single hairline surface rather than a card per fact: the facts are read
+   together, and four little cards would read as four unrelated claims. */
+.ws-health {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  border: var(--border-hairline); border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.ws-facts {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+/* a fact may link; the status indicator keeps its own tone rather than
+   turning link-blue, so colour still means verdict */
+.ws-fact { display: inline-flex; align-items: baseline; gap: var(--space-2); color: inherit; }
+.ws-fact time { font-size: var(--text-label); color: var(--color-text-muted); }
+.ws-health-end { margin-left: auto; font-size: var(--text-body-sm); white-space: nowrap; }
+
+/* ------------------------------------------------------------- sparkline ---
+   60 bars, one per day, height proportional to that day's convictions. The
+   height arrives as --h (0-100) because a page may not write pixel values
+   inline; a day with no conviction keeps a 2px floor drawn in the border
+   colour so an empty day can never be misread as activity.
+
+   The 2px bar gap is sub-scale on purpose: 60 bars with a --space-1 gap would
+   need 236px of gutter alone and could never fit a 360px viewport. The
+   component layer makes the same 2px exception for its own dense clusters
+   (.segmented, .pagination-controls, .id-cell). */
+.ws-spark {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: var(--space-7); margin-bottom: var(--space-2);
+}
+.ws-spark-day {
+  flex: 1 1 auto; min-width: 2px;
+  height: calc(2px + var(--h, 0) * 0.3px);
+  border-radius: var(--radius-xs);
+  background: var(--color-accent);
+}
+.ws-spark-day.is-zero { background: var(--color-border); }
+.ws-spark-cap {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--space-3); margin-bottom: var(--space-5);
+  font-size: var(--text-label); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--color-text-muted);
+}
+.ws-spark-cap .ws-spark-sum { color: var(--color-text-secondary); }
+
+/* ------------------------------------------------------------- attention --- */
+/* identifiers stay monospace wherever they appear in prose-shaped rows */
+.ws-mono { font-family: var(--font-mono); font-size: var(--text-technical); }
+.ws-more {
+  margin: var(--space-2) 0 var(--space-5);
+  font-size: var(--text-label); color: var(--color-text-muted);
+}
+
+@media (max-width: 720px) {
+  /* the strip stacks; pushing the link to the right edge of a wrapped row
+     leaves it stranded under a fact, so it rejoins the flow */
+  .ws-health-end { margin-left: 0; }
+  .ws-spark-cap .ws-spark-sum { display: none; }
+}

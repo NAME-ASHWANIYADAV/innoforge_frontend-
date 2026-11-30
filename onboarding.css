@@ -1,0 +1,167 @@
+/* ============================================================================
+   INNOFORGE - onboarding and product tour
+   ----------------------------------------------------------------------------
+   Tokens only. No raw colour, no gradient, no glow. Two measurements are not
+   on the spacing scale and both are deliberate: the bubble's own width, a
+   layout dimension this surface owns (the rail is 230px; the bubble is 320px),
+   and the 6px progress dot, which is the size components.css already gives
+   .status-ind .dot. Every position is written by onboarding.js from
+   getBoundingClientRect, which is measurement rather than styling.
+
+   index.html does not link this file; onboarding.js attaches it at load.
+   ========================================================================= */
+
+/* --------------------------------------------------- welcome: the workflow ---
+   Six numbered steps. A two-column grid on a laptop so the whole pipeline is
+   one glance, one column on a phone. Numbers are the only ornament.        */
+.onb-steps {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: 0; padding: 0; list-style: none;
+  counter-reset: none;
+}
+.onb-step {
+  display: flex; align-items: baseline; gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-subtle);
+}
+.onb-step:nth-last-child(-n+2) { border-bottom: 0; }
+.onb-step-n {
+  flex: none; width: 18px; height: 18px;
+  display: grid; place-items: center;
+  border: 1px solid var(--color-accent-line); border-radius: var(--radius-full);
+  background: var(--color-accent-quiet); color: var(--color-accent-text);
+  font-family: var(--font-mono); font-size: 10px; line-height: 1;
+  transform: translateY(2px);
+}
+.onb-step-main { min-width: 0; display: flex; flex-direction: column; }
+.onb-step-label { font-size: var(--text-body-sm); font-weight: var(--weight-medium); }
+.onb-step-note {
+  font-size: var(--text-label); color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+.onb-flow-note {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-label); line-height: var(--leading-snug);
+  color: var(--color-text-muted);
+}
+@media (max-width: 720px) {
+  .onb-steps { grid-template-columns: minmax(0, 1fr); }
+  .onb-step:nth-last-child(-n+2) { border-bottom: var(--border-subtle); }
+  .onb-step:last-child { border-bottom: 0; }
+}
+
+/* ------------------------------------------------------------- tour layer ---
+   The container never takes a pointer event: the page behind the tour stays
+   usable, which is the difference between a walkthrough and a slideshow.   */
+.onb-tour {
+  position: fixed; inset: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+}
+
+/* The dim is four non-overlapping panels around the anchor, not one scrim with
+   a raised nav item: on the desktop the rail is a sticky stacking context
+   painted before the content, so nothing inside it can clear a body scrim. */
+.onb-dim {
+  position: fixed;
+  background: var(--color-surface-sunken);
+  opacity: .66;
+}
+
+.onb-ring {
+  position: fixed; box-sizing: border-box;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+}
+.onb-tour:not(.anchored) .onb-ring { display: none; }
+
+/* ---------------------------------------------------------------- bubble --- */
+.onb-bubble {
+  position: fixed; pointer-events: auto;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - var(--space-8)));
+  max-height: calc(100vh - var(--space-8));
+  overflow-y: auto;
+  padding: var(--space-4);
+  background: var(--color-surface-raised);
+  border: var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: onb-rise var(--duration-fast) var(--ease-standard);
+}
+.onb-bubble:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: var(--focus-outline-offset); }
+@keyframes onb-rise { from { opacity: 0; transform: translateY(var(--space-1)); } }
+
+.onb-bubble-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-3); margin-bottom: var(--space-2);
+}
+/* the tour's "Step 3 of 8" counter. Named apart from the welcome modal's
+   .onb-step list items: they shared a class, and this rule - being later in
+   the file - was rendering the welcome steps uppercase and muted. */
+.onb-stepcount {
+  font-size: var(--text-label); letter-spacing: var(--tracking-label);
+  text-transform: uppercase; color: var(--color-text-muted); white-space: nowrap;
+}
+.onb-dots { display: flex; align-items: center; gap: var(--space-1); flex: none; }
+.onb-dot {
+  width: 6px; height: 6px; border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  transition: var(--transition-colors);
+}
+.onb-dot.past { background: var(--color-text-muted); }
+.onb-dot.on { width: var(--space-4); background: var(--color-accent); }
+
+.onb-bubble-title {
+  margin: 0; font-size: var(--text-subsection);
+  font-weight: var(--weight-semibold); line-height: var(--leading-tight);
+}
+.onb-bubble-text {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-body-sm); line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.onb-bubble-foot {
+  display: flex; align-items: center; gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.onb-bubble-foot-end { margin-left: auto; display: flex; gap: var(--space-2); }
+
+/* ------------------------------------------------------------ help modal --- */
+.onb-help { flex: none; }
+
+.onb-help-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-hairline); border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+.onb-help-copy {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  gap: var(--chip-pad-y);
+}
+.onb-help-title { font-size: var(--text-body-sm); font-weight: var(--weight-medium); }
+.onb-help-detail { font-size: var(--text-label); color: var(--color-text-muted); }
+
+.onb-keys {
+  display: grid; grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-body-sm);
+}
+.onb-keys dt { margin: 0; }
+.onb-keys dt kbd {
+  display: inline-block; min-width: var(--space-5);
+  padding: var(--chip-pad-y) var(--space-1); text-align: center;
+  border: var(--border-hairline); border-radius: var(--radius-xs);
+  background: var(--color-bg-secondary); color: var(--color-text-secondary);
+  font-size: var(--text-label);
+}
+.onb-keys dd { margin: 0; color: var(--color-text-secondary); }
+
+@media (max-width: 720px) {
+  .onb-help-row { flex-direction: column; align-items: stretch; }
+  .onb-help-row .btn { width: 100%; }
+}

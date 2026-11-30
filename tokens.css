@@ -1,0 +1,290 @@
+/* ============================================================================
+   INNOFORGE design tokens — the single source of truth for the interface.
+   ----------------------------------------------------------------------------
+   Identity: a professional engineering intelligence platform. Dark, blue,
+   technical, calm. Information-dense without clutter. Colour means *verdict*,
+   never decoration.
+
+   Architecture
+     1. PRIMITIVES  raw values; never referenced by components directly.
+     2. SEMANTICS   role-named tokens; this is the ONLY layer components use.
+     3. COMPONENT   a few shared component-level tokens built from semantics.
+
+   House rules encoded here (do not reintroduce):
+     no gradients · no glassmorphism · no glow · no decorative blobs ·
+     no serif type · no oversized headings · no pill-shaped cards ·
+     no ambient animation. Separation is done with hairline borders and
+     spacing, not with shadows or colour washes.
+
+   Accessibility: every foreground token below is contrast-checked against
+   --color-bg, --color-surface and --color-surface-raised. Body-text roles
+   meet WCAG AA (>=4.5:1); UI/boundary roles meet >=3:1. Measured ratios are
+   recorded in the comments and must be re-checked if a value changes.
+   ========================================================================= */
+
+/* ---------------------------------------------------------------- fonts ---
+   Self-hosted so the identity is identical on Windows, macOS and Linux and
+   the console still works with the network off. IBM Plex Sans ships as one
+   variable file covering 400-600; IBM Plex Mono as two static weights.      */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("fonts/ibm-plex-sans-var-latin.woff2") format("woff2-variations"),
+       url("fonts/ibm-plex-sans-var-latin.woff2") format("woff2");
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm-plex-mono-500-latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ========================================================================
+     1. PRIMITIVES — raw palette. Components must not use these.
+     ===================================================================== */
+
+  /* navy ground ramp */
+  --navy-900: #080D17;   /* app background            */
+  --navy-850: #0A1020;   /* navigation rail           */
+  --navy-800: #0B1220;   /* secondary background      */
+  --navy-700: #101B2B;   /* surface                   */
+  --navy-600: #142238;   /* raised surface            */
+  --navy-500: #1D2B40;   /* border                    */
+  --navy-550: #172438;   /* subtle border             */
+  --navy-400: #304968;   /* hover border              */
+  --navy-300: #52739E;   /* strong border — 3.98:1 bg / 3.55:1 surface /
+                            3.27:1 raised. Controls sit on the raised
+                            surface, so the floor is measured there; the
+                            first candidate (#4A6B94) passed on surface but
+                            measured 2.90:1 on raised and was rejected.    */
+
+  /* blue identity */
+  --blue-600: #1C6FD6;   /* pressed / deep fill       */
+  --blue-500: #2583F5;   /* primary fill              */
+  --blue-400: #45A5FF;   /* bright: text, links, focus */
+  --blue-050: #132B49;   /* subtle blue surface       */
+
+  /* neutral type ramp */
+  --ice-100: #EDF3FC;    /* primary text   17.4:1 on bg */
+  --ice-300: #A0AEC2;    /* secondary text  8.6:1 on bg */
+  --ice-500: #8191A8;    /* muted text      6.1:1 on bg · 4.98:1 on raised
+                            (refined up from #718198, which measured 4.03:1
+                            on raised and failed AA for body text)          */
+
+  /* status */
+  --green-400: #25C58A;  /* success  8.7:1 on bg */
+  --amber-400: #F2AD45;  /* warning 10.0:1 on bg */
+  --red-400:   #F06464;  /* error    6.2:1 on bg */
+
+  /* true black, for code wells only */
+  --black-950: #050A12;
+
+  /* ========================================================================
+     2. SEMANTICS — the only layer components may reference.
+     ===================================================================== */
+
+  /* --- surfaces ------------------------------------------------------- */
+  --color-bg:             var(--navy-900);
+  --color-bg-secondary:   var(--navy-800);
+  --color-nav:            var(--navy-850);
+  --color-surface:        var(--navy-700);
+  --color-surface-raised: var(--navy-600);
+  --color-surface-sunken: var(--black-950);  /* code, logs, terminal wells */
+  --color-surface-accent: var(--blue-050);   /* selected / informational   */
+
+  /* --- borders -------------------------------------------------------- */
+  --color-border:        var(--navy-500);  /* default hairline separator   */
+  --color-border-subtle: var(--navy-550);  /* inside dense lists / tables  */
+  --color-border-hover:  var(--navy-400);  /* hover on interactive surface */
+  --color-border-strong: var(--navy-300);  /* control edges; 3.15:1        */
+
+  /* --- text ----------------------------------------------------------- */
+  --color-text:           var(--ice-100);
+  --color-text-secondary: var(--ice-300);
+  --color-text-muted:     var(--ice-500);
+  --color-text-on-accent: var(--navy-900);  /* on a filled blue: 5.22:1    */
+
+  /* --- accent --------------------------------------------------------- */
+  /* IMPORTANT: --color-accent is a FILL, never text on a dark surface
+     (it measures 4.29:1 on raised). Use --color-accent-text for any text,
+     link, icon or 1px rule that must be read.                             */
+  --color-accent:         var(--blue-500);
+  --color-accent-pressed: var(--blue-600);
+  --color-accent-text:    var(--blue-400);
+  --color-accent-quiet:   rgba(37, 131, 245, 0.12);  /* tinted fill        */
+  --color-accent-line:    rgba(37, 131, 245, 0.38);  /* tinted border      */
+
+  /* --- status --------------------------------------------------------- */
+  --color-success:       var(--green-400);
+  --color-success-quiet: rgba(37, 197, 138, 0.12);
+  --color-success-line:  rgba(37, 197, 138, 0.38);
+  --color-warning:       var(--amber-400);
+  --color-warning-quiet: rgba(242, 173, 69, 0.12);
+  --color-warning-line:  rgba(242, 173, 69, 0.38);
+  --color-error:         var(--red-400);
+  --color-error-quiet:   rgba(240, 100, 100, 0.12);
+  --color-error-line:    rgba(240, 100, 100, 0.38);
+  --color-info:          var(--blue-400);
+  --color-info-quiet:    rgba(69, 165, 255, 0.12);
+  --color-info-line:     rgba(69, 165, 255, 0.38);
+
+  /* --- interaction ---------------------------------------------------- */
+  --color-hover-surface:    rgba(237, 243, 252, 0.04);
+  --color-selected-surface: rgba(37, 131, 245, 0.10);
+  --color-focus-ring:       var(--blue-400);   /* 6.14:1 on raised         */
+
+  /* ========================================================================
+     3. TYPOGRAPHY
+     ===================================================================== */
+
+  --font-sans: "IBM Plex Sans", Inter, "Segoe UI", system-ui, -apple-system,
+               "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas,
+               "Liberation Mono", Menlo, monospace;
+
+  /* sizes — a deliberately short scale; no value exists outside it */
+  --text-page-title:  26px;   /* h1, one per page                          */
+  --text-section:     18px;   /* h2 section heading                        */
+  --text-subsection:  15px;   /* h3 / panel title                          */
+  --text-body:        14px;   /* default body                              */
+  --text-body-sm:     13px;   /* dense body, descriptions                  */
+  --text-table:       13px;   /* table cells                               */
+  --text-label:       11px;   /* uppercase labels, table headers           */
+  --text-technical:   12.5px; /* mono: ids, hashes, config keys, logs      */
+  --text-metric:      28px;   /* the one large number on a stat tile       */
+
+  /* weights — 600 is the heaviest; no 700+ anywhere */
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+
+  /* line heights */
+  --leading-tight:  1.25;   /* headings, metrics   */
+  --leading-snug:   1.4;    /* table cells, labels */
+  --leading-normal: 1.55;   /* body copy           */
+  --leading-code:   1.5;    /* mono blocks         */
+
+  /* tracking — restrained; only labels get real letter-spacing */
+  --tracking-tight:  -0.01em;  /* page title            */
+  --tracking-normal: 0;
+  --tracking-label:  0.06em;   /* uppercase micro-labels */
+
+  /* measure */
+  --measure-prose: 68ch;
+
+  /* ========================================================================
+     4. SPACING — 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48
+     ===================================================================== */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-7:  32px;
+  --space-8:  40px;
+  --space-9:  48px;
+
+  /* ========================================================================
+     5. RADIUS — restrained. Shape carries meaning:
+        xs tag · sm control · md small surface · lg panel · xl container
+     ===================================================================== */
+  --radius-xs:   4px;    /* status chips, technical tags                   */
+  --radius-sm:   6px;    /* buttons, inputs, selects                       */
+  --radius-md:   8px;    /* small surfaces, inner wells                    */
+  --radius-lg:   10px;   /* panels and cards                               */
+  --radius-xl:   12px;   /* large containers, dialogs                      */
+  --radius-full: 9999px; /* ONLY dots, meters and progress rails           */
+
+  /* ========================================================================
+     6. BORDERS & ELEVATION
+        Hairlines separate; shadow is reserved for genuine layering.
+        No glow, ever.
+     ===================================================================== */
+  --border-width: 1px;
+  --border-hairline: 1px solid var(--color-border);
+  --border-subtle:   1px solid var(--color-border-subtle);
+  --border-control:  1px solid var(--color-border-strong);
+
+  --shadow-none: none;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.38);   /* menus, popovers        */
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.46);  /* dialogs, toasts        */
+
+  /* focus is a ring, not a glow */
+  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus-ring);
+  --focus-outline-offset: 2px;
+
+  /* ========================================================================
+     7. MOTION — short, purposeful, never ambient.
+     ===================================================================== */
+  --duration-instant: 90ms;
+  --duration-fast:    140ms;
+  --duration-base:    200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit:     cubic-bezier(0.4, 0, 1, 1);
+  --transition-colors:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+
+  /* ========================================================================
+     8. LAYOUT
+     ===================================================================== */
+  --layout-rail-width:     230px;
+  --layout-rail-collapsed: 60px;   /* icon rail: 44px target + 8px each side */
+  --layout-topbar-height:  52px;
+  --layout-content-max:    1240px;
+  --layout-gutter:       var(--space-7);
+  --layout-gutter-sm:    var(--space-4);
+  --layout-section-gap:  var(--space-7);
+  --layout-panel-pad:    var(--space-5);
+  --layout-panel-pad-sm: var(--space-4);
+
+  /* minimum interactive target (WCAG 2.5.8) */
+  --target-min: 44px;
+
+  /* ========================================================================
+     9. Z-INDEX — a closed set; no ad-hoc values.
+     ===================================================================== */
+  --z-base:     0;
+  --z-sticky:   100;
+  --z-drawer:   200;
+  --z-overlay:  300;
+  --z-popover:  400;
+  --z-toast:    500;
+
+  /* ========================================================================
+     10. COMPONENT TOKENS — built from semantics, shared across components.
+     ===================================================================== */
+  --control-height:    34px;
+  --control-height-sm: 28px;
+  --control-pad-x:     var(--space-4);
+  --control-pad-x-sm:  var(--space-3);
+  --table-cell-pad-y:  var(--space-2);
+  --table-cell-pad-x:  var(--space-3);
+  --chip-pad-x:        var(--space-2);
+  --chip-pad-y:        2px;
+}
+
+/* Respect reduced motion globally, once, for everything that follows. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

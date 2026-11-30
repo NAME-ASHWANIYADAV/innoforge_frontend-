@@ -1,0 +1,85 @@
+/* ============================================================================
+   Runs page — only what the component layer does not already own.
+   Tokens only: no raw colour, no off-scale size, no gradient.
+   ========================================================================= */
+
+/* --- the launch row -------------------------------------------------------
+   One line of labelled controls, baseline-aligned, wrapping on a narrow
+   viewport. The switches get the control height so their text sits on the
+   same baseline as the selects rather than floating above it. */
+.runs-launch {
+  display: flex; flex-wrap: wrap; align-items: flex-end;
+  gap: var(--space-3);
+}
+.runs-launch .filter-select { min-width: 0; }
+.runs-launch .switch { height: var(--control-height); }
+.runs-launch .runs-launch-go { margin-left: auto; }
+
+.runs-task { flex: 1 1 200px; }
+/* app.css styles input[type=text] for the shell; that attribute selector
+   outranks .input, so restore the component input surface here. */
+.runs-launch .runs-task-input {
+  width: 100%; min-width: 0;
+  background: var(--color-surface);
+  border: var(--border-hairline);
+}
+
+/* The launch surface and the counts are separate blocks; .metric-row carries
+   only a bottom margin, so the gap above it belongs here. */
+.runs-metrics { margin-top: var(--space-5); }
+
+/* --- the honest unavailability note -------------------------------------- */
+.runs-note {
+  margin: var(--space-3) 0 0;
+  max-width: var(--measure-prose);
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+/* The launch note is a live region (role=status): collapse it to nothing when
+   there is no reason to show, but do NOT display:none it - a region taken out
+   of the accessibility tree is not reliably announced when it comes back. An
+   empty block element generates no line box, so zeroing the margin is enough. */
+.runs-note:empty { margin: 0; }
+.runs-note-cmd { margin-top: var(--space-3); }
+.runs-empty-cmd { width: 100%; max-width: 72ch; }
+
+/* --- the Target cell ------------------------------------------------------
+   Task id leads, repository trails it as a quiet qualifier. */
+.runs-target {
+  display: inline-flex; align-items: baseline; gap: var(--space-2);
+  min-width: 0; max-width: 100%;
+}
+.runs-target-repo {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+}
+
+/* --- monospace values in a deflist ----------------------------------------
+   components.css scopes .mono to `.data-table .mono`, so a monospace value in
+   a deflist (the drawer overview, the budget figures) silently renders in the
+   sans face. These two selectors are page-owned - both classes exist only on
+   nodes this page builds - so no shared surface is restyled. defList's own
+   {mono:true} is too broad here: most of these values are prose. */
+.runs-overview .deflist .mono,
+.runs-budget .deflist .mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- budget figures -------------------------------------------------------
+   No meter: the ceilings are per run and the measured sums are cumulative, so
+   there is no ratio to draw. The scope note leads, the figures follow. */
+.runs-budget { display: flex; flex-direction: column; gap: var(--space-4); }
+.runs-budget-note { margin-top: 0; }
+
+/* ============================================================================
+   RESPONSIVE — must work at 360px with no horizontal page overflow.
+   ========================================================================= */
+@media (max-width: 720px) {
+  .runs-launch > * { flex: 1 1 140px; }
+  .runs-launch .switch { flex-basis: calc(50% - var(--space-3)); }
+  .runs-launch .runs-launch-go { margin-left: 0; flex-basis: 100%; }
+  .runs-target { flex-wrap: wrap; gap: 0 var(--space-2); }
+}

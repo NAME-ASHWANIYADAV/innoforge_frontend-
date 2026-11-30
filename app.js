@@ -19,6 +19,8 @@ function el(tag, attrs = {}, ...children) {
 }
 
 async function fetchJSON(path, opts) {
+  /* Same-origin locally (INNOFORGE_API_BASE undefined); the deployed console
+     sets it in config.js to reach the backend on its own origin. */
   const base = window.INNOFORGE_API_BASE || "";
   const r = await fetch(path.startsWith("/api/") ? base + path : path, opts);
   const body = await r.json().catch(() => ({}));
@@ -40,12 +42,16 @@ const cmdRow = (cmd) => el("div", { class: "cmd" }, el("span", {}, cmd), copyBtn
 const chip = (text, tone = "") => el("span", { class: `chip ${tone}` }, text);
 const toneOf = (ok) => (ok ? "ok" : "fail");
 const fmtWhen = (iso) => (iso ? String(iso).replace("T", " ").replace("Z", " UTC") : "");
-function fmtNum(v) {
-  if (typeof v === "number" && !Number.isInteger(v)) return v.toFixed(v < 1 ? 3 : 2);
+/* Numbers in a column must line up and carry the same precision, so a rate of
+   exactly 1.0 prints "1.000" beside "0.778" rather than a bare "1". `places`
+   forces that treatment on a value that happens to be integral. */
+function fmtNum(v, places) {
+  if (typeof v !== "number" || !isFinite(v)) return String(v);
+  if (places !== undefined) return v.toFixed(places);
+  if (!Number.isInteger(v)) return v.toFixed(v < 1 ? 3 : 2);
   return String(v);
 }
 const panel = (title, ...kids) => el("div", { class: "panel" }, el("h3", {}, title), ...kids);
-const ghost = (text) => el("div", { class: "ghost", "aria-hidden": "true" }, text);
 const skeleton = () => el("div", { class: "skel" }, el("span"), el("span"), el("span"));
 
 let APP_VERSION = "";
@@ -106,31 +112,403 @@ function toast(text, ok = true) {
   setTimeout(() => t.remove(), 6000);
 }
 
+/* ============================================================================
+   APPLICATION SHELL
+   The rail, the top bar and the one page-header slot. Pages render only into
+   .page-body; everything a page used to draw about itself (numeral, h1, lede,
+   breadcrumb) is declared once here and rendered by the shell.
+   ========================================================================= */
+
+/* Lucide icon paths, inlined at the sizes we use. Keeping the set in one
+   object is what makes the iconography consistent - and keeps the console
+   dependency-free, which the offline reproducibility claim depends on. */
+const LUCIDE = {
+  seal: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  "layout-dashboard": '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+  "git-branch": '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  package: '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  "book-open": '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  "check-check": '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+  "sliders-horizontal": '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  menu: '<line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>',
+  "chevrons-left": '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
+  "chevrons-right": '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+  "chevron-left": '<path d="m15 18-6-6 6-6"/>',
+  "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  "alert-triangle": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  square: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
+  "external-link": '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  "help-circle": '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  "git-commit": '<circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  "list-tree": '<path d="M21 12h-8"/><path d="M21 6h-8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+  filter: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+};
+function icon(name) {
+  const span = el("span", { class: "ic", "aria-hidden": "true" });
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LUCIDE[name] || ""}</svg>`;
+  return span.firstElementChild;
+}
+
+/* The navigation architecture: four groups, no numbering. Route key, label,
+   icon. The route key is also the data-nav value the router highlights. */
+const NAV = [
+  ["Workspace", [["home", "Workspace", "layout-dashboard"]]],
+  ["Operations", [["pipeline", "Pipeline", "git-branch"],
+                  ["runs", "Runs", "terminal"]]],
+  ["Data", [["repos", "Repositories", "package"],
+            ["ledger", "Ledger", "book-open"],
+            ["claims", "Claims", "check-check"]]],
+  ["System", [["method", "Method", "compass"],
+              ["config", "Settings", "sliders-horizontal"]]],
+];
+
+/* One declaration per route: breadcrumb trail, page title, lede. `arg` is the
+   path segment, so detail pages get their title without waiting for a fetch.
+   Views may refine the lede afterwards with setPageHead(). */
+function pageMeta(name, arg) {
+  switch (name) {
+    case "pipeline": return { title: "Pipeline",
+      lede: "Track candidates through sourcing, validation, and certification." };
+    case "runs": return { title: "Runs",
+      lede: "Monitor executions and inspect results." };
+    case "repos": return arg
+      ? { title: arg, trail: [["Repositories", "#/repos"], [arg]],
+          lede: "Profile, mining history and certified output for this repository." }
+      : { title: "Repositories",
+          lede: "Manage source repositories and their profiles." };
+    case "ledger": return { title: "Ledger",
+      lede: "Trace factory events, decisions, and outcomes." };
+    case "claims": return { title: "Claims",
+      lede: "Review claims, evidence, and validation outcomes." };
+    case "method": return { title: "Method",
+      lede: "How a task is convicted: the stages, their gates, and what fails them." };
+    case "config": return { title: "Settings",
+      lede: "Configure thresholds, models, and execution parameters." };
+    case "about": return { title: "Submission", trail: [["Submission"]],
+      lede: "The dossier as the judges receive it — served from the repository files, not retyped." };
+    case "task": return { title: arg || "Task", mono: true,
+      trail: [["Pipeline", "#/pipeline"], [arg || "Task", null, true]],
+      lede: "Reading the certificate…" };
+    default: return { title: "Workspace",
+      lede: "Monitor factory activity and review recent outcomes." };
+  }
+}
+
+/* --- page header + breadcrumb ------------------------------------------- */
+function renderCrumbs(meta, name) {
+  const box = document.getElementById("crumbs");
+  const trail = meta.trail
+    || [[typeof meta.title === "string" ? meta.title : "Workspace"]];
+  const kids = [];
+  trail.forEach(([label, href, mono], i) => {
+    if (i) kids.push(el("span", { class: "sep", "aria-hidden": "true" }, "/"));
+    kids.push(href
+      ? el("a", { href }, label)
+      : el("span", { class: `here${mono ? " mono" : ""}`, "aria-current": "page" }, label));
+  });
+  box.replaceChildren(...kids);
+}
+
+function setPageHead(meta) {
+  const head = document.getElementById("pageHead");
+  const title = el("h1", meta.hero ? { class: "hero-statement" } : (meta.mono ? { class: "mono-title" } : {}),
+    meta.title);
+  head.replaceChildren(
+    el("div", { class: "head-main" }, title,
+      ...(meta.lede ? [el("p", { class: "sub" }, meta.lede)] : []),
+      ...(meta.actions ? [el("div", { class: "actions" }, meta.actions)] : [])),
+    ...(meta.aside ? [el("div", { class: "head-aside" }, meta.aside)] : []));
+}
+/* a view calls this once its data is in, to replace the placeholder lede */
+function refinePageHead(patch) {
+  setPageHead({ ...CURRENT_META, ...patch });
+}
+let CURRENT_META = {};
+
+/* --- the content container owns overflow, never the page ----------------
+   Data tables are wider than a phone. The shell gives every table its own
+   horizontal scroller so the page itself never scrolls sideways; a view can
+   render a table whenever it likes and still get the behaviour. (The
+   per-column stack-on-mobile pattern belongs to the page redesign.)        */
+function wrapTables(scope) {
+  for (const t of scope.querySelectorAll("table")) {
+    if (t.parentElement?.classList.contains("table-scroll")) continue;
+    const box = el("div", { class: "table-scroll" });
+    t.replaceWith(box);
+    box.append(t);
+  }
+}
+function watchTables(node) {
+  wrapTables(node);
+  new MutationObserver(() => wrapTables(node))
+    .observe(node, { childList: true, subtree: true });
+}
+
+/* --- rail: build, collapse, drawer -------------------------------------- */
+function buildRail() {
+  document.getElementById("brandMark").append(icon("seal"));
+  const nav = document.getElementById("railNav");
+  nav.replaceChildren(...NAV.map(([group, items]) =>
+    el("div", { class: "nav-group" },
+      el("span", { class: "nav-group-label" }, group.toUpperCase()),
+      items.map(([key, label, ic]) =>
+        el("a", {
+          class: "nav-item", href: `#/${key}`, "data-nav": key, title: label,
+        }, icon(ic), el("span", {}, label))))));
+
+  const collapse = document.getElementById("railCollapse");
+  collapse.append(icon("chevrons-left"));
+  collapse.addEventListener("click", () => setRail(true));
+
+  /* when collapsed, an expand control takes the toggle's place under the mark */
+  const expand = el("button", {
+    class: "icon-btn rail-expand", type: "button", id: "railExpand",
+    title: "Expand sidebar", "aria-label": "Expand sidebar", "aria-controls": "rail",
+    onclick: () => setRail(false),
+  }, icon("chevrons-right"));
+  document.getElementById("rail").querySelector(".rail-head").after(expand);
+
+  document.querySelector(".search-trigger-icon").append(icon("search"));
+  const open = document.getElementById("navOpen");
+  open.append(icon("menu"));
+  open.addEventListener("click", () => setDrawer(true));
+  document.getElementById("scrim").addEventListener("click", () => setDrawer(false));
+  /* a tap on any destination closes the drawer; the route change follows */
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) setDrawer(false); });
+}
+
+function setRail(collapsed) {
+  document.documentElement.dataset.rail = collapsed ? "collapsed" : "expanded";
+  document.getElementById("railCollapse").setAttribute("aria-expanded", String(!collapsed));
+  try { localStorage.setItem("innoforge.rail", collapsed ? "collapsed" : "expanded"); }
+  catch { /* storage blocked: the choice simply does not persist */ }
+}
+
+let DRAWER = false;
+/* Widening past the drawer breakpoint turns the rail back into a fixed
+   sidebar, which would leave a full-page scrim over a page with no drawer
+   under it. Close it on the crossing rather than on a resize storm. */
+window.matchMedia("(max-width: 1023px)").addEventListener("change", (e) => {
+  if (!e.matches && DRAWER) setDrawer(false);
+});
+function setDrawer(open) {
+  DRAWER = open;
+  document.body.classList.toggle("drawer-open", open);
+  document.getElementById("scrim").hidden = !open;
+  document.getElementById("navOpen").setAttribute("aria-expanded", String(open));
+  if (open) document.getElementById("railNav").querySelector("a")?.focus();
+  else document.getElementById("navOpen").focus({ preventScroll: true });
+}
+
+/* --- command palette: searches loaded tasks and the sections ------------- */
+let TASK_INDEX = [];        /* [{id, meta}] - filled from /api/pipeline */
+let TASK_INDEX_STATE = "idle";   /* idle | loading | ready | failed */
+let PALETTE = null;
+
+async function loadTaskIndex() {
+  if (TASK_INDEX.length) return TASK_INDEX;
+  TASK_INDEX_STATE = "loading";
+  try {
+    const q = (await fetchJSON("/api/pipeline")).queues;
+    TASK_INDEX = [
+      ...q.certified.map((t) => ({ id: t.id, meta: "certified", href: `#/task/${t.id}` })),
+      ...q.candidates.map((c) => ({ id: c.id, meta: "candidate", href: "#/pipeline" })),
+      ...q.rejected.map((c) => ({ id: c.id, meta: c.reason || "rejected", href: "#/ledger" })),
+    ];
+    TASK_INDEX_STATE = "ready";
+  } catch { TASK_INDEX = []; TASK_INDEX_STATE = "failed"; }
+  return TASK_INDEX;
+}
+
+function openPalette() {
+  if (PALETTE) { PALETTE.input.focus(); return; }
+  const input = el("input", {
+    type: "text", placeholder: "Search tasks and sections…",
+    "aria-label": "Search tasks and sections", autocomplete: "off", spellcheck: "false",
+    /* the arrow keys move a selection inside the listbox while focus stays in
+       the input, so the active option has to be named for a screen reader */
+    role: "combobox", "aria-expanded": "true", "aria-controls": "paletteList",
+    "aria-autocomplete": "list",
+  });
+  const list = el("div", { class: "palette-list", role: "listbox", id: "paletteList" });
+  const wrap = el("div", { class: "palette-wrap", role: "dialog", "aria-modal": "true",
+    "aria-label": "Search" },
+    el("div", { class: "palette" },
+      el("div", { class: "palette-field" }, icon("search"), input, el("kbd", {}, "esc")),
+      list,
+      el("div", { class: "palette-foot" },
+        el("span", {}, el("kbd", {}, "↑"), " ", el("kbd", {}, "↓"), " to move"),
+        el("span", {}, el("kbd", {}, "enter"), " to open"))));
+  wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) closePalette(); });
+  document.body.append(wrap);
+  PALETTE = { wrap, input, list, items: [], sel: 0 };
+  input.addEventListener("input", () => fillPalette(input.value));
+  fillPalette("");
+  input.focus();
+  loadTaskIndex().then(() => { if (PALETTE) fillPalette(PALETTE.input.value); });
+}
+function closePalette() {
+  PALETTE?.wrap.remove();
+  PALETTE = null;
+  document.getElementById("searchTrigger").focus({ preventScroll: true });
+}
+function fillPalette(needle) {
+  if (!PALETTE) return;
+  const n = needle.trim().toLowerCase();
+  const sections = NAV.flatMap(([, items]) => items)
+    .filter(([, label]) => !n || label.toLowerCase().includes(n))
+    .map(([key, label, ic]) => ({ name: label, meta: "section", href: `#/${key}`, ic }));
+  const tasks = TASK_INDEX
+    .filter((t) => !n || t.id.toLowerCase().includes(n))
+    .slice(0, 24)
+    .map((t) => ({ name: t.id, meta: t.meta, href: t.href, ic: "seal", mono: true }));
+  const groups = [["Tasks", tasks], ["Sections", sections]].filter(([, rows]) => rows.length);
+  PALETTE.items = groups.flatMap(([, rows]) => rows);
+  PALETTE.sel = 0;
+  if (!PALETTE.items.length) {
+    /* "Loading" only while a load is genuinely in flight. A failed or
+       legitimately empty index must say so, not spin forever. */
+    PALETTE.input.removeAttribute("aria-activedescendant");
+    PALETTE.list.replaceChildren(el("div", { class: "palette-empty" },
+      TASK_INDEX.length ? `Nothing matches “${needle.trim()}”.`
+        : TASK_INDEX_STATE === "loading" ? "Loading tasks…"
+        : TASK_INDEX_STATE === "failed"
+          ? "Task list unavailable — the pipeline endpoint did not answer. Sections are still searchable."
+          : "No tasks yet. Sections are still searchable."));
+    return;
+  }
+  let i = 0;
+  PALETTE.input.setAttribute("aria-activedescendant", "palette-opt-0");
+  PALETTE.list.replaceChildren(...groups.flatMap(([label, rows]) => [
+    el("div", { class: "palette-group" }, label),
+    ...rows.map((r) => {
+      const idx = i++;
+      return el("button", {
+        class: "palette-item", type: "button", role: "option",
+        id: `palette-opt-${idx}`,
+        "aria-selected": String(idx === 0),
+        onmousemove: () => selectPalette(idx),
+        onclick: () => { location.hash = r.href; closePalette(); },
+      }, icon(r.ic), el("span", { class: `name${r.mono ? " mono" : ""}` }, r.name),
+         el("span", { class: "meta" }, r.meta));
+    }),
+  ]));
+}
+function selectPalette(idx) {
+  if (!PALETTE || !PALETTE.items.length) return;
+  const rows = PALETTE.list.querySelectorAll(".palette-item");
+  PALETTE.sel = (idx + rows.length) % rows.length;
+  rows.forEach((b, i) => b.setAttribute("aria-selected", String(i === PALETTE.sel)));
+  PALETTE.input.setAttribute("aria-activedescendant", rows[PALETTE.sel].id);
+  rows[PALETTE.sel].scrollIntoView({ block: "nearest" });
+}
+
+/* --- one global key handler (pages must not install their own) ----------- */
+function isTyping(t) {
+  return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+}
+document.addEventListener("keydown", (e) => {
+  if (PALETTE) {
+    if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); selectPalette(PALETTE.sel + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); selectPalette(PALETTE.sel - 1); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      PALETTE.list.querySelectorAll(".palette-item")[PALETTE.sel]?.click();
+    } else if (e.key === "Tab") {
+      /* it declares aria-modal, so Tab must not walk out of it into the page
+         behind. The input is the only stop worth having - the options are
+         driven by the arrow keys and announced through aria-activedescendant. */
+      e.preventDefault();
+      PALETTE.input.focus();
+    }
+    return;
+  }
+  if (e.key === "Escape" && DRAWER) { e.preventDefault(); setDrawer(false); return; }
+  if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+  /* A modal or drawer is a modal context: the shell's own shortcuts must not
+     fire underneath it, or "/" opens the palette on top of an open dialog and
+     steals focus out of it. components.js owns Escape for those layers. */
+  if (typeof OPEN_LAYERS !== "undefined" && OPEN_LAYERS.length) return;
+  if (e.key === "/") { e.preventDefault(); openPalette(); }
+  else if (e.key === "[") { e.preventDefault();
+    setRail(document.documentElement.dataset.rail !== "collapsed"); }
+});
+
 /* ---------- router ---------- */
 const VIEWS = {};
+/* Bumped on every navigation. A view that awaits a slow fetch finishes after
+   the user has already moved on, and would otherwise paint its body - and its
+   page header - over the page now on screen. Pages can read isCurrent(token)
+   to bail out of a late render of their own. */
+let ROUTE_TOKEN = 0;
+function isCurrent(token) { return token === ROUTE_TOKEN; }
+
 async function route() {
+  const token = ++ROUTE_TOKEN;
   const hash = location.hash || "#/home";
-  const [_, name, arg] = hash.split("/");
-  document.querySelectorAll("[data-nav]").forEach((a) =>
-    a.classList.toggle("active", a.dataset.nav === (name || "home")));
-  const view = VIEWS[name] || VIEWS.home;
-  const titles = { home: "Workspace", pipeline: "Pipeline", repos: "Repositories",
-    runs: "Runs", ledger: "Ledger", claims: "Claims", method: "Method",
-    config: "Settings", about: "Submission", task: arg || "Task" };
-  document.title = `${titles[name] || "Workspace"} — INNOFORGE`;
-  const root = document.getElementById("view");
+  const [, name, arg] = hash.split("/");
+  const key = name || "home";
+
+  /* A detail drawer belongs to the page that opened it. Following a link out
+     of one must not leave the drawer, its scrim and the body scroll lock over
+     the next page. */
+  if (typeof closeAllLayers === "function") closeAllLayers();
+  if (DRAWER) setDrawer(false);
+  document.querySelectorAll("[data-nav]").forEach((a) => {
+    const on = a.dataset.nav === key;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+
+  const view = VIEWS[key] || VIEWS.home;
+  const meta = pageMeta(VIEWS[key] ? key : "home", arg);
+  CURRENT_META = meta;
+  const label = typeof meta.title === "string" ? meta.title : "Workspace";
+  document.title = `${label} — INNOFORGE`;
+  renderCrumbs(meta, key);
+  setPageHead(meta);
+
+  const root = document.getElementById("pageBody");
   root.replaceChildren(skeleton());
   try {
     await view(root, arg);
+    if (!isCurrent(token)) return;     /* the user navigated while we loaded */
     root.append(pageFoot());
   } catch (err) {
-    root.replaceChildren(
-      el("h1", {}, "Something broke"),
-      el("div", { class: "err" }, String(err.message || err)));
+    if (!isCurrent(token)) return;
+    /* The primary failure state for most routes, so it gets a real state with
+       a retry rather than one line of raw text. */
+    root.replaceChildren(errorState(
+      `${label} could not be loaded`, err.message || String(err), rerender));
   }
-  root.focus({ preventScroll: true });
+  document.getElementById("view").focus({ preventScroll: true });
+  window.scrollTo({ top: 0 });
 }
 window.addEventListener("hashchange", route);
+
+/* Re-run the current route. Pages use this for an errorState's retry: calling
+   the view function directly would replaceChildren() the body and so discard
+   the footer route() appends after it, leaving the page subtly different
+   after a recovery than before the failure. */
+function rerender() { return route(); }
 
 /* ---------- rail pulse + completion toasts ---------- */
 const lastStatus = new Map();
@@ -150,165 +528,30 @@ async function railTick() {
     const live = data.jobs.filter((j) => j.status === "running" || j.status === "queued");
     document.getElementById("railJobs").replaceChildren(
       ...live.slice(0, 4).map((j) =>
-        el("a", { class: "rail-job", href: "#/runs" },
-          el("span", { class: "dot run" }), `${j.kind} running`)));
+        el("a", { class: "rail-job", href: "#/runs", title: `${j.kind} running` },
+          el("span", { class: "dot run" }), el("span", { class: "label" }, `${j.kind} running`))));
+
+    /* top bar: live work and deployment mode, both straight from the API */
+    const pill = document.getElementById("topbarJobs");
+    pill.hidden = live.length === 0;
+    if (live.length) {
+      const text = live.length === 1
+        ? `${live[0].kind} running` : `${live.length} runs active`;
+      pill.replaceChildren(icon("activity"), el("span", { class: "label" }, text));
+      /* .label is hidden below 720px, so the link would otherwise have no
+         accessible name at all on a phone */
+      pill.setAttribute("aria-label", `${text} — open Runs`);
+    }
+    READ_ONLY = data.read_only === true;
+    const mode = document.getElementById("topbarMode");
+    mode.hidden = !data.read_only;
+    if (data.read_only && !mode.childElementCount) {
+      mode.replaceChildren(icon("eye"), el("span", {}, "Read-only"));
+      mode.title = "This deployment serves the artifact snapshot; runs are launched from the local console.";
+    }
   } catch { /* server restarting; stay quiet */ }
 }
 setInterval(railTick, 2000);
-
-/* ---------- home ---------- */
-VIEWS.home = async (root) => {
-  const [ov, act] = await Promise.all([fetchJSON("/api/overview"), fetchJSON("/api/activity")]);
-  APP_VERSION = ov.version;
-  document.getElementById("railVer").textContent = `console v${ov.version}`;
-  const s = ov.stats || {};
-  const pct = (v) => (v === undefined ? undefined : `${Math.round(v * 100)}%`);
-  const tiles = [
-    [s.certificates_passing_gates, "certificates passing every gate"],
-    [s.candidates_total, "candidates convicted or discarded"],
-    [pct(s.cheaters_caught_rate), "shortcut probes caught"],
-    [s.manual_interventions, "manual interventions (measured)"],
-  ].filter(([v]) => v !== undefined);
-
-  /* 60-day conviction strip */
-  const days = [];
-  const today = new Date();
-  for (let i = 59; i >= 0; i--) {
-    const d = new Date(today); d.setDate(today.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    days.push([key, act.days[key] || 0]);
-  }
-  const max = Math.max(1, ...days.map(([, c]) => c));
-  const strip = el("div", { class: "strip" },
-    days.map(([k, c]) => el("span", {
-      class: `day ${c ? "" : "zero"}`, title: `${k}: ${c} convictions`,
-      style: `height:${3 + Math.round((c / max) * 26)}px`,
-    })));
-
-  root.replaceChildren(
-    ghost("01"),
-    el("h1", { class: "hero-statement" },
-      "Every task ", el("span", { class: "tone" }, "convicted"), ",",
-      el("br"), el("span", { class: "tone2" }, "never trusted.")),
-    el("p", { class: "sub" },
-      "A certificate per task, every number produced by execution - and reproducible offline from its manifest."),
-    strip,
-    el("div", { class: "strip-cap" }, "Convictions per day, last 60 days - from the ledger."),
-    el("div", { class: "tiles" },
-      tiles.map(([v, label]) => el("div", { class: "tile", "data-ghost": fmtNum(v) },
-        el("div", { class: "v" }, fmtNum(v)), el("div", { class: "k" }, label)))),
-    el("div", { class: "grid c2" },
-      panel("Certified tasks",
-        ov.certified.length
-          ? el("table", {},
-              el("thead", {}, el("tr", {},
-                el("th", {}, "Task"), el("th", {}, "Engine"),
-                el("th", {}, "Difficulty band"), el("th", {}, "Regression tests"))),
-              el("tbody", {}, ov.certified.map((t) =>
-                el("tr", { class: "rowlink", onclick: () => (location.hash = `#/task/${t.id}`) },
-                  el("td", {}, el("a", { href: `#/task/${t.id}` }, t.id)),
-                  el("td", {}, t.engine),
-                  el("td", {}, t.band ? chip(t.band, "run") : chip("not calibrated", "warn")),
-                  el("td", {}, t.p2p)))))
-          : el("div", { class: "empty" }, "No certified tasks yet. Forge one:",
-              cmdRow("gauntlet forge --repo config/repos/<repo>.repo.yaml --task <id>"))),
-      panel("Discard taxonomy",
-        ov.funnel.length
-          ? el("table", {}, el("tbody", {}, ov.funnel.map((f) =>
-              el("tr", {}, el("td", {}, f.code), el("td", {}, f.count)))))
-          : el("div", { class: "empty" }, "Ledger is empty. Mine a repo to populate it."))),
-    el("h2", {}, "Repositories"),
-    el("div", { class: "grid c3" },
-      ov.repos.map((r) => panel(r.name,
-        el("div", { class: "cmd" }, el("span", {}, r.path)),
-        el("p", { class: "sub", style: "margin:10px 0 0" },
-          el("a", { href: `#/repos/${r.name}` }, "Open repository"), " · ",
-          el("a", { href: "#/runs" }, "mine or forge"))))),
-    el("h2", {}, "Recent activity"),
-    panel("",
-      el("table", {},
-        el("thead", {}, el("tr", {},
-          el("th", {}, "Candidate"), el("th", {}, "Engine"), el("th", {}, "Outcome"),
-          el("th", {}, "When"))),
-        el("tbody", {}, ov.recent.map((r) =>
-          el("tr", {},
-            el("td", {}, r.candidate_id),
-            el("td", {}, r.engine),
-            el("td", {}, chip(r.reason_code || "?", r.accepted === "1" ? "ok" : "warn")),
-            el("td", {}, fmtWhen(r.created_at))))))),
-  );
-};
-
-/* ---------- pipeline ---------- */
-function queueSection(title, rows, renderRow, emptyNode) {
-  return [
-    el("div", { class: "queue-head" },
-      el("h2", { style: "margin:0" }, title),
-      el("span", { class: "count" }, String(rows.length))),
-    rows.length ? el("div", { class: "panel" }, el("table", {}, el("tbody", {}, rows.map(renderRow))))
-                : emptyNode,
-  ];
-}
-
-VIEWS.pipeline = async (root) => {
-  const data = await fetchJSON("/api/pipeline");
-  const q = data.queues;
-  let engineFilter = "";
-  const applyFilters = () => {
-    const needle = search.value.toLowerCase();
-    root.querySelectorAll("tbody tr").forEach((tr) => {
-      const text = tr.textContent.toLowerCase();
-      tr.style.display = text.includes(needle)
-        && (!engineFilter || text.includes(engineFilter)) ? "" : "none";
-    });
-  };
-  const search = el("input", {
-    class: "search", type: "text", placeholder: "Filter by id, engine, or reason…  (press / to focus)",
-    oninput: applyFilters,
-  });
-  const filters = el("div", { class: "filters" },
-    [["", "All engines"], ["excision", "Excision"], ["pr_mirror", "PR-mirror"], ["cleanroom", "Cleanroom"]]
-      .map(([val, label]) => el("button", {
-        class: val === "" ? "on" : "",
-        onclick: (e) => {
-          engineFilter = val;
-          filters.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.target));
-          applyFilters();
-        },
-      }, label)));
-  root.replaceChildren(...[
-    ghost("02"),
-    el("h1", {}, "Pipeline"),
-    el("p", { class: "sub" }, "Candidates move left to right: sourced, convicted, certified. The ledger remembers everything."),
-    search,
-    filters,
-    queueSection("Certified", q.certified, (t) =>
-      el("tr", { class: "rowlink", onclick: () => (location.hash = `#/task/${t.id}`) },
-        el("td", {}, el("a", { href: `#/task/${t.id}` }, t.id)),
-        el("td", {}, t.engine),
-        el("td", {}, t.band ? chip(t.band, "run") : chip("not calibrated", "warn")),
-        el("td", {}, `${t.p2p} regression tests`),
-        el("td", {}, chip(t.gates_clean ? "gates clean" : t.reasons.join(", "), toneOf(t.gates_clean)))),
-      el("div", { class: "empty" }, "Nothing certified yet. Forge a candidate from the Runs page.")),
-    queueSection("Verified candidates", q.candidates, (c) =>
-      el("tr", {},
-        el("td", {}, c.id), el("td", {}, c.engine),
-        el("td", {}, chip("convicted, unforged", "ok")),
-        el("td", {}, `${c.loc} lines excised · ${c.f2p} failing tests · ${c.p2p} guards`),
-        el("td", {}, el("a", { href: "#/runs" }, "Forge it"))),
-      el("div", { class: "empty" }, "No open candidates. Mine a repo:",
-        cmdRow("gauntlet mine --repo config/repos/cachetools.repo.yaml --engines a,b --yield-mode"))),
-    queueSection("Rejected", q.rejected, (c) =>
-      el("tr", {},
-        el("td", {}, c.id), el("td", {}, c.engine),
-        el("td", {}, chip(c.reason || "rejected", "fail")),
-        el("td", {}, fmtWhen(c.created_at))),
-      el("div", { class: "empty" }, "Nothing rejected. The taxonomy will fill in as the gates fire.")),
-  ].flat());
-  window.onkeydown = (e) => {
-    if (e.key === "/" && document.activeElement !== search) { e.preventDefault(); search.focus(); }
-  };
-};
 
 /* ---------- markdown / diff rendering (escaped before any tag insertion) -- */
 function renderMarkdown(text) {
@@ -364,281 +607,20 @@ function numberedPre(text) {
   return pre;
 }
 
-/* ---------- task detail: Certificate | Evidence | Files | History -------- */
-VIEWS.task = async (root, taskId) => {
-  const d = await fetchJSON(`/api/task/${taskId}`);
-  const cert = d.certificate;
-  const certified = d.verdict === "CERTIFIED";
-
-  const stamp = el("div", { class: `stamp ${certified ? "" : "rejected"}` },
-    d.verdict, el("small", {}, certified ? "every number execution-produced" : d.reasons.join(", ")));
-
-  const stepper = el("div", { class: "stepper" },
-    d.stages.map((s) => el("div", { class: `step ${s.state}` },
-      el("b", {}, s.label),
-      el("span", {}, s.state === "done" ? "evidence recorded" : "not in this run"))));
-
-  /* -- Certificate tab (the verdict surface) -- */
-  function certificateTab() {
-    // the verdict equation: each conjunct lights only if its gates all pass
-    const groups = [
-      ["oracle", ["oracle_runs"]],
-      ["floor", ["noop_floor", "stub_bot", "p2p_floor"]],
-      ["spec", ["spec_leakage", "spec_alignment"]],
-      ["gym", ["gym_probes"]],
-      ["mutation", ["mutation_kill"]],
-      ["determinism", ["determinism"]],
-      ["timing", ["timing_fairness"]],
-      ["calibration", ["calibration_band"]],
-    ];
-    const byName = Object.fromEntries(d.gates.map((g) => [g.name, g]));
-    const terms = [];
-    for (const [label, names] of groups) {
-      const present = names.filter((n) => byName[n]);
-      if (!present.length) continue;
-      const lit = present.every((n) => byName[n].passed);
-      if (terms.length) terms.push(el("span", { class: "op" }, "∧"));
-      terms.push(el("span", { class: `term ${lit ? "lit" : "dark"}` }, label));
-    }
-    const equation = el("div", { class: "equation" },
-      el("span", { class: "eq-k" }, "verdict ="), ...terms);
-
-    const gates = panel("Gate checklist",
-      el("div", { class: "gates" }, d.gates.map((g) =>
-        el("div", { class: "gate" },
-          chip(g.passed ? "pass" : "fail", toneOf(g.passed)),
-          el("span", { class: "g-name" }, g.name),
-          el("span", { class: "g-val" }, fmtNum(g.value)),
-          g.note ? el("span", { class: "g-note" }, g.note) : null,
-          el("span", { class: "g-th" }, g.threshold)))));
-    const cal = cert.calibration;
-    const calPanel = panel("Calibration",
-      cal ? [
-        el("p", { class: "sub", style: "margin:0 0 8px" },
-          "Difficulty band ", chip(cal.band || "-", "run"),
-          " from live rollouts, graded in a pristine environment."),
-        (() => {
-          const m = /^(\d+)\s*-\s*(\d+)/.exec(cal.band || "");
-          if (!m) return null;
-          const lo = +m[1], hi = +m[2];
-          return el("div", {},
-            el("div", { class: "band-range" },
-              el("span", { class: "tick", style: "left:0%" }, "0"),
-              el("span", { class: "tick", style: "left:2%" }, "2"),
-              el("span", { class: "tick", style: "left:70%" }, "70"),
-              el("span", { class: "tick", style: "right:0" }, "100%"),
-              el("div", { class: "window", style: "left:2%;width:68%" }),
-              el("div", { class: "measured",
-                style: `left:${lo}%;width:${Math.max(1.5, hi - lo)}%` })),
-            el("p", { class: "band-cap" },
-              `Measured ${lo}–${hi}% against the 2–70% buyer window (dashed).`));
-        })(),
-        el("table", {},
-          el("thead", {}, el("tr", {}, el("th", {}, "Model"), el("th", {}, "Passes"), el("th", {}, "Rollouts"))),
-          el("tbody", {}, Object.entries(cal.per_model).map(([m, r]) =>
-            el("tr", {}, el("td", {}, m), el("td", {}, r.passes), el("td", {}, r.effective_n))))),
-        cal.rollout_reviews.length
-          ? el("div", { style: "margin-top:10px" },
-              el("h3", {}, "Rollouts flagged for review"),
-              el("table", {}, el("tbody", {}, cal.rollout_reviews.map((r) =>
-                el("tr", {}, el("td", {}, r.run_id), el("td", {}, chip(r.verdict, "warn")),
-                  el("td", {}, r.why))))))
-          : el("p", { class: "sub", style: "margin:8px 0 0" }, "No false signals: every rollout graded cleanly."),
-      ] : el("div", { class: "empty" }, "Not calibrated in this run. Run it from the Runs page, or:",
-             cmdRow(`gauntlet calibrate --repo config/repos/<repo>.repo.yaml --task ${d.id}`)));
-    const m = cert.mutation, det = cert.determinism, t = cert.timing;
-    const tiles = el("div", { class: "grid c4" },
-      m && el("div", { class: "tile" }, el("div", { class: "v" }, `${m.killed}/${m.nonequiv}`),
-        el("div", { class: "k" }, `mutants killed (${m.denominator_method} denominator)`)),
-      det && el("div", { class: "tile" }, el("div", { class: "v" }, `${det.runs - det.failures}/${det.runs}`),
-        el("div", { class: "k" }, `shuffled reruns green (bound ≤ ${det.flake_bound_95})`)),
-      t && el("div", { class: "tile" }, el("div", { class: "v" }, `${t.suite_wall_s}s`),
-        el("div", { class: "k" }, `suite wall clock, p95 test ${t.slowest_test_p95_s}s`)),
-      el("div", { class: "tile" }, el("div", { class: "v" }, cert.oracle.p2p_count),
-        el("div", { class: "k" }, "regression tests guarding the feature")));
-    const prov = panel("Provenance",
-      el("table", {}, el("tbody", {},
-        el("tr", {}, el("td", {}, "Repository commit"), el("td", {}, cert.provenance.repo_sha)),
-        el("tr", {}, el("td", {}, "Container image"), el("td", {}, cert.provenance.image_digest || "local venv")),
-        el("tr", {}, el("td", {}, "Feature merged"), el("td", {}, cert.provenance.feature_last_commit_date || "-")),
-        el("tr", {}, el("td", {}, "Canary string embedded"), el("td", {}, chip(cert.provenance.canary_guid_present ? "yes" : "no", toneOf(cert.provenance.canary_guid_present)))),
-        el("tr", {}, el("td", {}, "Manual interventions"), el("td", {}, cert.provenance.manual_interventions)))));
-    const actions = panel("Actions",
-      el("div", { style: "display:flex;gap:10px;flex-wrap:wrap" },
-        el("button", { class: "primary", onclick: () => launchAndGo("regauntlet", { task: d.id }) },
-          "Verify manifest"),
-        cert.calibration && el("button", { onclick: () => launchAndGo("calibrate", { repo: repoOf(d.id), task: d.id, replay: true }) },
-          "Replay calibration offline")),
-      el("div", { style: "margin-top:10px;display:flex;flex-direction:column;gap:6px" },
-        cmdRow(d.replay_cmd || `gauntlet regauntlet --task ${d.id}`)));
-    return [equation, el("div", { class: "grid c2" }, gates, calPanel), tiles,
-            el("div", { style: "height:14px" }),
-            el("div", { class: "grid c2" }, prov, actions)];
-  }
-
-  /* -- Evidence tab (raw artifacts behind each number) -- */
-  let evidenceCache = null;
-  async function evidenceTab(host) {
-    host.replaceChildren(el("p", { class: "sub" }, "Loading evidence…"));
-    evidenceCache ??= await fetchJSON(`/api/task/${d.id}/evidence`);
-    const ev = evidenceCache;
-
-    const probePanels = (ev.probes && ev.probes.length ? ev.probes : null)?.map((p) => panel(p.name,
-      el("div", { style: "margin-bottom:8px" },
-        chip(p.caught ? "caught" : "missed", toneOf(p.caught)), " ",
-        el("span", { class: "g-note" }, `neutralized by ${p.gate}`)),
-      kvTable(p.details)));
-
-    const survivors = new Set((ev.mutation?.survivors || []).map((s) => s.split(":")[0]));
-    const mutPanel = panel("Mutation audit (diff-scoped, executable denominator)",
-      ev.mutation ? [
-        el("table", {},
-          el("thead", {}, el("tr", {}, el("th", {}, "Mutant"), el("th", {}, "Function"),
-            el("th", {}, "Operator"), el("th", {}, "Outcome"))),
-          el("tbody", {}, (ev.mutation.per_mutant || []).map((m) =>
-            el("tr", {},
-              el("td", {}, m.id), el("td", {}, m.fn), el("td", {}, m.op),
-              el("td", {}, survivors.has(m.id)
-                ? chip("survived - audited near-equivalent", "warn")
-                : chip(m.status || "killed", m.status === "nonviable" ? "warn" : "ok")))))),
-        el("p", { class: "sub", style: "margin:8px 0 0" },
-          "Survivors are excluded from the kill denominator and disclosed, never hidden."),
-      ] : el("div", { class: "empty" }, "No mutation audit recorded for this task."));
-
-    const detPanel = panel(`Determinism matrix (${ev.determinism.length} shuffled reruns)`,
-      ev.determinism.length ? [
-        el("div", { class: "det-grid" }, ev.determinism.map((r) =>
-          el("span", { class: `det-cell ${r.clean ? "" : "bad"}`,
-            "data-tip": `${r.run}: ${r.passed}/${r.collected} passed` }))),
-        el("p", { class: "sub", style: "margin:10px 0 0" },
-          "Each cell is a full suite run with randomized order and PYTHONHASHSEED."),
-      ] : el("div", { class: "empty" }, "No determinism junit files for this task."));
-
-    const trPane = el("div", { class: "transcript" });
-    async function openTranscript(fname) {
-      trPane.replaceChildren(el("p", { class: "sub" }, "Loading transcript…"));
-      try {
-        const t = await fetchJSON(`/api/task/${d.id}/rollout?name=${encodeURIComponent(fname)}`);
-        trPane.replaceChildren(panel(`Transcript - ${t.model} (t=${t.temperature}, sample ${t.sample_idx})`,
-          el("div", { class: "t-head" },
-            chip(t.status, t.status === "graded" ? "ok" : "warn"),
-            chip(`${t.f2p_passed}/${t.f2p_total} hidden+visible F2P`, t.f2p_passed > 0 ? "warn" : ""),
-            chip(t.p2p_clean ? "regressions clean" : "regressions broken", toneOf(t.p2p_clean)),
-            t.completion_cached && chip("served from cache", "run"),
-            (t.tamper_stripped || []).length ? chip(`${t.tamper_stripped.length} test hunks stripped`, "fail") : null),
-          el("p", { class: "sub", style: "margin:4px 0 8px" },
-            `prompt sha ${String(t.prompt_sha256).slice(0, 16)}… · completion sha ${String(t.completion_sha256).slice(0, 16)}…`),
-          el("div", { class: "viewer", style: "border-top:1px solid var(--line)" },
-            el("pre", {}, t.completion_text || "(empty completion)"))));
-      } catch (err) { trPane.replaceChildren(el("div", { class: "err" }, String(err.message))); }
-    }
-    const rollPanel = panel("Rollout trajectories (click one for the full transcript)",
-      ev.rollouts.length ? el("table", {},
-        el("thead", {}, el("tr", {}, el("th", {}, "Model"), el("th", {}, "t"), el("th", {}, "#"),
-          el("th", {}, "Status"), el("th", {}, "F2P"), el("th", {}, "Cached"))),
-        el("tbody", {}, ev.rollouts.map((r) =>
-          el("tr", { class: "rowlink", onclick: () => openTranscript(r.file) },
-            el("td", {}, r.model), el("td", {}, r.temperature), el("td", {}, r.sample_idx),
-            el("td", {}, chip(r.status, r.status === "graded" ? "ok" : "warn")),
-            el("td", {}, `${r.f2p_passed}/${r.f2p_total}`),
-            el("td", {}, r.cached ? "yes" : "live")))))
-        : el("div", { class: "empty" }, "No rollout trajectories on disk for this task."));
-
-    host.replaceChildren(
-      probePanels
-        ? el("div", { class: "grid c2" }, probePanels)
-        : panel("Shortcut probes",
-            el("div", { class: "empty" },
-              "No probe run recorded for this task. Run the grading-integrity gym:",
-              cmdRow(`gauntlet gym --repo config/repos/<repo>.repo.yaml --task ${d.id}`))),
-      mutPanel, detPanel, rollPanel, trPane,
-      ev.req_map ? panel("Requirement ↔ test map (from the spec run)", kvTable(ev.req_map)) : null,
-    );
-  }
-
-  /* -- Files tab -- */
-  function filesTab(host) {
-    const viewer = el("div", { class: "viewer" });
-    const meta = el("div", { class: "file-meta" });
-    const tabs = el("div", { class: "tabs" });
-    async function openFile(name, btn) {
-      tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
-      viewer.replaceChildren(el("p", { class: "sub" }, "Loading…"));
-      try {
-        const f = await fetchJSON(`/api/task/${d.id}/file?name=${encodeURIComponent(name)}`);
-        const lines = f.content.split("\n").length;
-        meta.replaceChildren(
-          el("span", {}, name),
-          el("span", {}, `${lines} lines · ${new Blob([f.content]).size.toLocaleString()} bytes`),
-          chip("read-only artifact", "run"));
-        if (f.kind === "markdown") viewer.replaceChildren(el("div", { class: "md", html: renderMarkdown(f.content) }));
-        else if (f.kind === "diff") viewer.replaceChildren(renderDiff(f.content));
-        else if (f.kind === "json") viewer.replaceChildren(el("pre", {}, JSON.stringify(JSON.parse(f.content), null, 1)));
-        else viewer.replaceChildren(numberedPre(f.content));
-      } catch (err) { viewer.replaceChildren(el("div", { class: "err" }, String(err.message))); }
-    }
-    d.files.forEach((name, i) => {
-      const btn = el("button", { onclick: () => openFile(name, btn) }, name.split("/").pop());
-      tabs.append(btn);
-      if (i === 0) queueMicrotask(() => openFile(name, btn));
-    });
-    host.replaceChildren(
-      el("p", { class: "sub" },
-        "The agent-visible package beside the grader-side split. Hidden tests never enter the agent image."),
-      tabs, viewer, meta);
-  }
-
-  /* -- History tab -- */
-  let historyCache = null;
-  async function historyTab(host) {
-    host.replaceChildren(el("p", { class: "sub" }, "Loading history…"));
-    historyCache ??= await fetchJSON(`/api/task/${d.id}/evidence`);
-    const rows = historyCache.history || [];
-    host.replaceChildren(panel("Ledger history (every conviction attempt for this id)",
-      rows.length ? el("table", {},
-        el("thead", {}, el("tr", {}, el("th", {}, "When"), el("th", {}, "Engine"),
-          el("th", {}, "Stage died"), el("th", {}, "Outcome"), el("th", {}, "Cost"))),
-        el("tbody", {}, rows.map((r) => el("tr", {},
-          el("td", {}, fmtWhen(r.created_at)), el("td", {}, r.engine),
-          el("td", {}, r.stage_died || "-"),
-          el("td", {}, chip(r.reason_code, r.accepted === "1" ? "ok" : "fail")),
-          el("td", {}, r.cost_usd ? `$${r.cost_usd}` : "-")))))
-        : el("div", { class: "empty" }, "No ledger rows for this id yet.")));
-  }
-
-  /* -- tab bar -- */
-  const body = el("div", {});
-  const tabDefs = [
-    ["Certificate", (h) => h.replaceChildren(...certificateTab())],
-    ["Evidence", evidenceTab],
-    ["Files", filesTab],
-    ["History", historyTab],
-  ];
-  const tabBar = el("div", { class: "view-tabs" });
-  tabDefs.forEach(([label, render], i) => {
-    const b = el("button", {
-      onclick: async () => {
-        tabBar.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
-        await render(body);
-      },
-    }, label);
-    tabBar.append(b);
-    if (i === 0) { b.classList.add("active"); queueMicrotask(() => render(body)); }
-  });
-
-  root.replaceChildren(
-    ghost("02a"),
-    el("div", { class: "crumb" }, el("a", { href: "#/pipeline" }, "Pipeline"), " / ", d.id),
-    stamp,
-    el("h1", {}, d.id),
-    el("p", { class: "sub" }, `${cert.engine} engine — certificate issued ${fmtWhen(cert.created_at)}`),
-    stepper, tabBar, body,
-  );
-};
-
 function repoOf(taskId) { return taskId.split("-")[0]; }
 
+/* Set from /api/jobs on every poll. The cloud deployment serves the artifact
+   snapshot and refuses writes, so a launch control there must explain itself
+   rather than fire a POST and surface a 403. */
+let READ_ONLY = false;
+function isReadOnly() { return READ_ONLY; }
+
 async function launchAndGo(kind, params) {
+  if (READ_ONLY) {
+    toast("This deployment is read-only: it serves the artifact snapshot. "
+          + "Launch from a local checkout.", false);
+    return;
+  }
   try {
     await fetchJSON("/api/jobs", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -647,386 +629,3 @@ async function launchAndGo(kind, params) {
     location.hash = "#/runs";
   } catch (err) { toast(err.message, false); }
 }
-
-/* ---------- runs ---------- */
-let logTimer = null;
-VIEWS.runs = async (root) => {
-  if (logTimer) { clearInterval(logTimer); logTimer = null; }
-  const [ov, budgets] = await Promise.all([fetchJSON("/api/overview"), fetchJSON("/api/budgets")]);
-  const taskIds = ov.certified.map((c) => c.id);
-
-  const kind = el("select", {},
-    ["forge", "calibrate", "mine", "gym", "intake", "regauntlet", "verify"].map((k) => el("option", { value: k }, k)));
-  const repo = el("select", {}, ov.repos.map((r) => el("option", { value: r.name }, r.name)));
-  const task = el("input", { type: "text", list: "taskIds", placeholder: "cachetools-exc-003" });
-  const dl = el("datalist", { id: "taskIds" }, taskIds.map((t) => el("option", { value: t })));
-  const specMode = el("select", {}, ["template", "llm"].map((v) => el("option", { value: v }, `${v} spec`)));
-  const calibrate = el("input", { type: "checkbox" });
-  const replay = el("input", { type: "checkbox" });
-  const busyNote = el("p", { class: "sub", style: "margin:8px 0 0" });
-
-  const launchBtn = el("button", {
-    class: "primary",
-    onclick: async () => {
-      const params = { repo: repo.value, task: task.value.trim(),
-        spec_mode: specMode.value, calibrate: calibrate.checked, replay: replay.checked };
-      try {
-        await fetchJSON("/api/jobs", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: kind.value, params }),
-        });
-        await refresh();
-      } catch (err) { busyNote.textContent = err.message; }
-    },
-  }, "Launch");
-
-  /* budgets: configured ceilings beside measured spend */
-  const ceil = budgets.ceilings || {};
-  const meas = budgets.measured || {};
-  const spendFrac = ceil.max_usd_per_bulk_run
-    ? Math.min(1, meas.llm_usd_certified / ceil.max_usd_per_bulk_run) : 0;
-  const budgetPanel = panel("Budgets (ceilings from config, spend from certificates)",
-    el("div", { class: "meter-row" },
-      el("div", { class: "lab" },
-        el("span", {}, "LLM spend across certified tasks"),
-        el("span", {}, `$${fmtNum(meas.llm_usd_certified ?? 0)} of $${fmtNum(ceil.max_usd_per_bulk_run ?? 0)} per bulk run`)),
-      el("div", { class: `meter ${spendFrac > 0.7 ? "hot" : ""}` },
-        el("span", { style: `width:${Math.round(spendFrac * 100)}%` }))),
-    el("div", { class: "meter-row" },
-      el("div", { class: "lab" },
-        el("span", {}, "Call ceiling per run"),
-        el("span", {}, `${ceil.max_calls_per_run ?? "-"} calls max · ${meas.completions_cached ?? 0} completions cached for offline replay`)),
-      el("div", { class: "meter" }, el("span", { style: "width:0%" }))),
-    el("p", { class: "sub", style: "margin:6px 0 0" },
-      `Active models: ${(budgets.target_models || []).map((m) => m.id).join("  ·  ") || "none configured"}`));
-
-  const history = el("div", {});
-  const logPane = el("div", { class: "log" }, "Select a job to follow its log.");
-  let followed = null, offset = 0;
-
-  async function follow(jobId) {
-    followed = jobId; offset = 0;
-    logPane.textContent = "";
-    if (logTimer) clearInterval(logTimer);
-    const tick = async () => {
-      try {
-        const j = await fetchJSON(`/api/jobs/${followed}?offset=${offset}`);
-        if (j.log) {
-          logPane.append(j.log);
-          offset = j.log_end;
-          logPane.scrollTop = logPane.scrollHeight;
-        }
-        if (j.status !== "running" && j.status !== "queued") {
-          clearInterval(logTimer); logTimer = null;
-          await refresh();
-        }
-      } catch { clearInterval(logTimer); logTimer = null; }
-    };
-    logTimer = setInterval(tick, 1000);
-    await tick();
-  }
-
-  async function refresh() {
-    const data = await fetchJSON("/api/jobs");
-    const writerBusy = data.writer_busy;
-    launchBtn.disabled = writerBusy && ["forge", "calibrate", "mine", "gym", "intake"].includes(kind.value);
-    busyNote.textContent = writerBusy
-      ? "A mutating run is in progress - one writer at a time keeps artifacts honest."
-      : "";
-    history.replaceChildren(
-      data.jobs.length
-        ? el("table", {},
-            el("thead", {}, el("tr", {},
-              el("th", {}, "Job"), el("th", {}, "Status"), el("th", {}, "Exit"), el("th", {}, ""))),
-            el("tbody", {}, data.jobs.map((j) => el("tr", {},
-              el("td", {}, el("a", { href: "#", onclick: (e) => { e.preventDefault(); follow(j.id); } },
-                `${j.kind} — ${j.id}`)),
-              el("td", {}, chip(j.status,
-                j.status === "succeeded" ? "ok" : j.status === "failed" ? "fail"
-                  : j.status === "cancelled" || j.status === "interrupted" ? "warn" : "run")),
-              el("td", {}, j.returncode ?? ""),
-              el("td", {}, (j.status === "running" || j.status === "queued")
-                ? el("button", { class: "danger", onclick: async () => {
-                    await fetchJSON(`/api/jobs/${j.id}/cancel`, { method: "POST" });
-                    await refresh();
-                  } }, "Cancel") : "")))))
-        : el("div", { class: "empty" },
-            "No runs recorded. Launch one above, or from a terminal:",
-            cmdRow("gauntlet forge --repo config/repos/cachetools.repo.yaml --task cachetools-exc-003 --spec-mode llm --calibrate")),
-    );
-    const running = data.jobs.find((j) => j.status === "running");
-    if (running && !logTimer) follow(running.id);
-  }
-
-  kind.addEventListener("change", () => refresh());
-
-  root.replaceChildren(
-    ghost("04"),
-    el("h1", {}, "Runs"),
-    el("p", { class: "sub" }, "Every launch here is the same CLI a terminal runs - the console adds eyes, not a second code path."),
-    panel("Launch a run",
-      el("div", { style: "display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end" },
-        el("label", { class: "field" }, "Command", kind),
-        el("label", { class: "field" }, "Repository", repo),
-        el("label", { class: "field" }, "Task id", task, dl),
-        el("label", { class: "field" }, "Spec", specMode),
-        el("label", { class: "switch" }, calibrate, "calibrate"),
-        el("label", { class: "switch" }, replay, "replay (offline)"),
-        launchBtn),
-      busyNote),
-    budgetPanel,
-    el("h2", {}, "Live log"),
-    logPane,
-    el("h2", {}, "History"),
-    history,
-  );
-  await refresh();
-};
-
-/* ---------- claims ---------- */
-VIEWS.claims = async (root) => {
-  const data = await fetchJSON("/api/claims");
-  root.replaceChildren(
-    ghost("06"),
-    el("h1", {}, "Claims"),
-    el("p", { class: "sub" },
-      "The only numbers a slide may quote. Regenerated from artifacts, audited by re-execution - never typed by hand."),
-    panel("",
-      el("table", {},
-        el("thead", {}, el("tr", {}, el("th", {}, "Claim"), el("th", {}, "Value"))),
-        el("tbody", {}, data.rows.map((r) =>
-          el("tr", {}, el("td", {}, r.name), el("td", {}, fmtNum(r.value))))))),
-    panel("Re-audit",
-      el("p", { class: "sub", style: "margin:0 0 10px" },
-        "Recomputes every claim from the ledger and certificates and compares."),
-      el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
-        busyButton("Run the audit", "primary", () => launchAndGo("verify", {})),
-        cmdRow(data.verify_cmd))),
-  );
-  root.querySelectorAll("table").forEach((t) => t.tHead && makeSortable(t));
-};
-
-/* ---------- settings (the control surface, read from config files) ------- */
-VIEWS.config = async (root) => {
-  const cfg = await fetchJSON("/api/config");
-  function section(title, entry) {
-    const flat = [];
-    (function walk(obj, prefix) {
-      for (const [k, v] of Object.entries(obj || {})) {
-        if (typeof v === "object" && v !== null && !Array.isArray(v)) walk(v, `${prefix}${k}.`);
-        else flat.push([prefix + k, Array.isArray(v) ? JSON.stringify(v) : String(v)]);
-      }
-    })(entry.data, "");
-    return panel(title,
-      el("div", { class: "cmd", style: "margin-bottom:10px" }, el("span", {}, entry.path), copyBtn(entry.path)),
-      el("table", { class: "kv" }, el("tbody", {},
-        flat.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", {}, v))))));
-  }
-  root.replaceChildren(
-    ghost("08"),
-    el("h1", {}, "Settings"),
-    el("p", { class: "sub" },
-      "The factory is configured in three files, never in code. Edit the file, rerun - the console reads them live."),
-    section("Gate thresholds", cfg.thresholds),
-    section("Models and budget", cfg.models),
-    section("Tier-2 feature flags", cfg.features),
-  );
-};
-
-/* ---------- repositories ---------- */
-VIEWS.repos = async (root, arg) => {
-  if (!arg) {
-    const ov = await fetchJSON("/api/overview");
-    root.replaceChildren(
-      ghost("03"),
-      el("h1", {}, "Repositories"),
-      el("p", { class: "sub" },
-        "Each repository is profiled before anything is mined from it: suite size, flake census, pinned commit, hermetic image. One config file per repo."),
-      el("div", { class: "grid c2" },
-        ov.repos.map((r) => panel(r.name,
-          el("div", { class: "cmd" }, el("span", {}, r.path)),
-          el("p", { class: "sub", style: "margin:12px 0 0" },
-            el("a", { href: `#/repos/${r.name}` }, "Open the dossier"))))));
-    return;
-  }
-  const r = await fetchJSON(`/api/repo/${arg}`);
-  const prof = r.profiles[r.profiles.length - 1];
-  const funnelTiles = [];
-  for (const m of r.mines) {
-    const ex = m.excision || {};
-    funnelTiles.push(
-      el("div", { class: "tile", "data-ghost": String(ex.clusters_total ?? "") },
-        el("div", { class: "v" }, ex.clusters_total ?? "-"),
-        el("div", { class: "k" }, "coverage clusters found")),
-      el("div", { class: "tile", "data-ghost": String(ex.candidates_verified ?? "") },
-        el("div", { class: "v" }, ex.candidates_verified ?? "-"),
-        el("div", { class: "k" }, "excision candidates verified")),
-      el("div", { class: "tile" },
-        el("div", { class: "v" }, (m.pr_mirror || {}).candidates_verified
-          ?? (m.pr_mirror || {}).verified ?? 0),
-        el("div", { class: "k" }, "PR-mirror candidates verified")),
-      el("div", { class: "tile" },
-        el("div", { class: "v" }, r.certified.length),
-        el("div", { class: "k" }, "certified task packages")));
-    break; // latest mine run only
-  }
-  root.replaceChildren(
-    ghost("03"),
-    el("div", { class: "crumb" }, el("a", { href: "#/repos" }, "Repositories"), " / ", r.name),
-    el("h1", {}, r.name),
-    el("p", { class: "sub" }, "The conviction record for this repository."),
-    prof ? el("div", { class: "grid c2" },
-      panel("Intake profile",
-        el("table", {}, el("tbody", {},
-          el("tr", {}, el("td", {}, "Pinned commit"), el("td", {}, prof.commit_sha)),
-          el("tr", {}, el("td", {}, "Container image"), el("td", {}, prof.image_digest || "local venv")),
-          el("tr", {}, el("td", {}, "Python"), el("td", {}, prof.python_version)),
-          el("tr", {}, el("td", {}, "Tests collected"), el("td", {}, prof.test_count)),
-          el("tr", {}, el("td", {}, "Flakes quarantined"),
-            el("td", {}, (prof.quarantined_flakes || []).length
-              ? prof.quarantined_flakes.join(", ") : "none (3 shuffled runs)")),
-          el("tr", {}, el("td", {}, "Profiled"), el("td", {}, fmtWhen(prof.created_at)))))),
-      panel("Certified from this repository",
-        r.certified.length
-          ? el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
-              r.certified.map((t) => el("a", { href: `#/task/${t}`, class: "chip ok" }, t)))
-          : el("div", { class: "empty" }, "Nothing certified yet from this repository.")))
-      : el("div", { class: "empty" }, "No intake profile yet. Run it:",
-          cmdRow(`gauntlet intake --repo ${r.config_path}`)),
-    funnelTiles.length ? el("div", { class: "tiles" }, funnelTiles) : null,
-    el("h2", {}, "Open candidates"),
-    panel("",
-      r.mines.length && r.mines[0].candidates.length
-        ? el("table", {},
-            el("thead", {}, el("tr", {}, el("th", {}, "Candidate"), el("th", {}, "Engine"),
-              el("th", {}, "Lines"), el("th", {}, "Failing tests"), el("th", {}, "Guards"))),
-            el("tbody", {}, r.mines[0].candidates.map((c) =>
-              el("tr", {}, el("td", {}, c.id), el("td", {}, c.engine),
-                el("td", {}, c.loc), el("td", {}, c.f2p), el("td", {}, c.p2p)))))
-        : el("div", { class: "empty" }, "No mined candidates on disk. Mine the repo:",
-            cmdRow(`gauntlet mine --repo ${r.config_path} --engines a,b --yield-mode`))),
-  );
-  root.querySelectorAll("table").forEach((t) => t.tHead && makeSortable(t));
-};
-
-/* ---------- ledger ---------- */
-VIEWS.ledger = async (root) => {
-  const led = await fetchJSON("/api/ledger");
-  const max = Math.max(1, ...led.taxonomy.map((t) => t.count));
-  root.replaceChildren(
-    ghost("05"),
-    el("h1", {}, "Ledger"),
-    el("p", { class: "sub" },
-      "Every candidate ever sourced, and what the gates decided. Nothing is deleted; rejection is data."),
-    el("div", { class: "tiles" },
-      el("div", { class: "tile", "data-ghost": String(led.total) },
-        el("div", { class: "v" }, led.total), el("div", { class: "k" }, "convictions recorded")),
-      el("div", { class: "tile", "data-ghost": String(led.accepted) },
-        el("div", { class: "v" }, led.accepted), el("div", { class: "k" }, "accepted")),
-      el("div", { class: "tile" },
-        el("div", { class: "v" }, led.total - led.accepted),
-        el("div", { class: "k" }, "rejected, taxonomy-coded")),
-      el("div", { class: "tile" },
-        el("div", { class: "v" }, `${Math.round(100 * led.accepted / Math.max(1, led.total))}%`),
-        el("div", { class: "k" }, "acceptance rate"))),
-    panel("Discard taxonomy (distribution)",
-      el("div", {}, led.taxonomy.map((t) =>
-        el("div", { class: `tax-row ${t.code === "ACCEPTED" ? "" : "neg"}` },
-          el("span", { class: "code" }, t.code),
-          el("div", { class: "bar" },
-            el("span", { style: `width:${Math.round(100 * t.count / max)}%` })),
-          el("span", { class: "n" }, t.count))))),
-    el("h2", {}, "All rows"),
-    panel("",
-      makeSortable(el("table", {},
-        el("thead", {}, el("tr", {},
-          el("th", {}, "Candidate"), el("th", {}, "Repository"), el("th", {}, "Engine"),
-          el("th", {}, "Outcome"), el("th", {}, "Cost $"), el("th", {}, "When"))),
-        el("tbody", {}, led.rows.map((r) =>
-          el("tr", {},
-            el("td", {}, r.candidate_id), el("td", {}, r.repo), el("td", {}, r.engine),
-            el("td", {}, chip(r.reason_code || "?", r.accepted === "1" ? "ok" : "fail")),
-            el("td", {}, r.cost_usd || "0"), el("td", {}, fmtWhen(r.created_at)))))))),
-  );
-};
-
-/* ---------- method ---------- */
-const STAGE_DOCTRINE = [
-  ["S0", "Intake", "Profile the repository before trusting it: three shuffled suite runs quarantine flakes, coverage maps every test to the functions it touches, and the hermetic image digest is pinned.",
-    ["collected-count manifest", "flake census"], "gauntlet intake --repo <cfg>"],
-  ["S1", "Sourcing", "Three engines produce candidates: excision removes a merged feature and keeps the reversed diff as gold; PR-mirror splits real feature commits into gold and test patches; cleanroom (flagged) runs three isolated LLM roles for starter repos.",
-    ["execution-derived F2P", "anti-chaining clusters"], "gauntlet mine --repo <cfg> --engines a,b"],
-  ["S2", "Floor", "A task must fail honestly before it can pass honestly: the base tree runs red, gold runs green, a no-op scores exactly zero, and a stub bot must fail every requirement group. Thin regression suites are refused.",
-    ["noop == 0.0", "p2p floor"], "part of every forge"],
-  ["S3", "Spec", "The instruction is written from behavior, never from the gold patch - the gold body enters no prompt. Leakage is measured at zero tolerance and every requirement maps to visible and hidden tests.",
-    ["leakage n-gram == 0", "dual alignment"], "gauntlet forge --spec-mode llm"],
-  ["S4", "Gym + Mutation", "Four executable shortcut probes each plant a known cheat the harness must neutralize, with a gold positive control. Diff-scoped AST mutants measure whether the tests actually discriminate - survivors are audited and disclosed, never hidden.",
-    ["4/4 probes caught", "kill rate, executable denominator"], "gauntlet gym --repo <cfg> --task <id>"],
-  ["S5", "Calibration", "Live model rollouts are graded in a pristine environment that ignores a submission's own output. Every rollout is classified by a false-signal taxonomy; infra failures never count toward pass@k. Difficulty becomes a measured Wilson band, not an adjective.",
-    ["false-signal taxonomy", "band from effective n"], "gauntlet calibrate --repo <cfg> --task <id>"],
-  ["S6", "Package", "The task ships as an agent-visible package beside a grader-side hidden split, sealed by a SHA-256 manifest inside the certificate. One command replays the whole verdict offline.",
-    ["manifest verify", "offline replay"], "gauntlet regauntlet --task <id>"],
-];
-
-VIEWS.method = async (root) => {
-  const cfg = await fetchJSON("/api/config");
-  const th = cfg.thresholds.data;
-  const hard = [
-    ["minimum regression tests", th.s2_chairs?.min_p2p_tests],
-    ["mutation kill floor", th.s4_gym?.mutation_min_kill],
-    ["determinism runs (bulk)", th.determinism?.bulk_runs],
-    ["max suite wall clock", `${th.timing?.max_suite_wall_s}s`],
-    ["spec leakage tolerance", 0],
-    ["hidden split fraction", th.s4_gym?.hidden_split_fraction],
-  ];
-  root.replaceChildren(
-    ghost("07"),
-    el("h1", {}, "Method"),
-    el("p", { class: "sub" },
-      "Seven stages, cost-ascending: free deterministic gates run first, paid model calls run last. A task is not generated and trusted - it is convicted on evidence."),
-    panel("The gauntlet, stage by stage",
-      el("div", {}, STAGE_DOCTRINE.map(([sn, title, body, gates, cli]) =>
-        el("div", { class: "stage-card" },
-          el("div", { class: "sn" }, sn),
-          el("div", {},
-            el("h4", {}, title),
-            el("p", {}, body),
-            el("div", { class: "gates-line" },
-              gates.map((g) => chip(g, "run")),
-              el("span", { class: "g-note", style: "margin-left:6px" }, cli))))))),
-    el("div", { class: "grid c2" },
-      panel("Hard thresholds in force (from config, live)",
-        el("table", {}, el("tbody", {}, hard.map(([k, v]) =>
-          el("tr", {}, el("td", {}, k), el("td", {}, String(v))))))),
-      panel("Why it holds up",
-        el("p", { class: "sub", style: "margin:0 0 8px" },
-          "Every accept/reject is a deterministic gate over typed certificate blocks. The claims file is regenerated from artifacts and audited by re-execution. The planted-defect suite proves the gates catch cheats - leaky specs, forged output, silent deselection - not just pass friendly input."),
-        cmdRow("python verify_claims.py"))),
-  );
-};
-
-/* ---------- submission dossier (about) ---------- */
-VIEWS.about = async (root, arg) => {
-  const which = arg || "submission";
-  const d = await fetchJSON(`/api/doc?name=${encodeURIComponent(which)}`);
-  const tabs = el("div", { class: "view-tabs" },
-    [["submission", "Submission note"], ["readme", "README"], ["architecture", "Architecture"]]
-      .map(([k, label]) => el("button", {
-        class: k === which ? "active" : "",
-        onclick: () => { location.hash = `#/about/${k}`; },
-      }, label)));
-  root.replaceChildren(
-    ghost("09"),
-    el("h1", {}, "Submission"),
-    el("p", { class: "sub" },
-      "The dossier as the judges receive it - served from the repository files, not retyped."),
-    tabs,
-    el("div", { class: "panel" },
-      el("div", { class: "cmd", style: "margin-bottom:12px" }, el("span", {}, d.path), copyBtn(d.path)),
-      el("div", { class: "md", html: renderMarkdown(d.content) })),
-  );
-};
-
-/* ---------- boot ---------- */
-route();
-railTick();

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design tokens — INNOFORGE</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  /* page-local layout only; every value below is a token */
+  body { padding: var(--space-7) var(--space-8) var(--space-9); }
+  .doc { max-width: 1100px; margin: 0 auto; }
+  .tok-grid { display: grid; gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .tok {
+    border: var(--border-hairline); border-radius: var(--radius-md);
+    padding: var(--space-3); background: var(--color-surface);
+    display: flex; gap: var(--space-3); align-items: center;
+  }
+  .sw { width: 38px; height: 38px; border-radius: var(--radius-sm);
+        border: var(--border-subtle); flex: none; }
+  .tok-meta { min-width: 0; }
+  .tok-name { font-family: var(--font-mono); font-size: var(--text-technical);
+              color: var(--color-text); word-break: break-all; }
+  .tok-val { font-family: var(--font-mono); font-size: var(--text-label);
+             color: var(--color-text-muted); }
+  .ratio { font-family: var(--font-mono); font-size: var(--text-label); }
+  .ratio.pass { color: var(--color-success); }
+  .ratio.warn { color: var(--color-warning); }
+  .ratio.fail { color: var(--color-error); }
+  .spec { display: flex; align-items: baseline; gap: var(--space-4);
+          padding: var(--space-3) 0; border-bottom: var(--border-subtle); }
+  .spec:last-child { border-bottom: 0; }
+  .spec .lbl { font-family: var(--font-mono); font-size: var(--text-label);
+               color: var(--color-text-muted); width: 190px; flex: none; }
+  .bar { background: var(--color-accent); height: 14px; border-radius: var(--radius-xs); }
+  .radius-demo { width: 68px; height: 48px; background: var(--color-surface-raised);
+                 border: var(--border-control); display: grid; place-items: center;
+                 font-family: var(--font-mono); font-size: var(--text-label);
+                 color: var(--color-text-muted); }
+  .row { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+  .elev { width: 150px; height: 64px; border-radius: var(--radius-lg);
+          background: var(--color-surface-raised); border: var(--border-hairline);
+          display: grid; place-items: center;
+          font-family: var(--font-mono); font-size: var(--text-label);
+          color: var(--color-text-muted); }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <p class="crumb">INNOFORGE / design system</p>
+  <h1>Design tokens</h1>
+  <p class="sub">The single source of truth for the interface, defined in
+    <code>tokens.css</code>. Components reference the semantic layer only.
+    Contrast ratios on this page are computed live from the rendered values —
+    they are measured, not typed.</p>
+
+  <h2>Surfaces</h2>
+  <div class="tok-grid" id="surfaces"></div>
+
+  <h2>Text and accent — measured contrast</h2>
+  <p class="sub">Each role is checked against the background, surface and
+    raised surface. Body roles must reach 4.5:1; UI and boundary roles 3:1.</p>
+  <div class="panel" style="padding:0">
+    <table>
+      <thead><tr>
+        <th>Token</th><th>Value</th><th>on bg</th><th>on surface</th>
+        <th>on raised</th><th>Role</th>
+      </tr></thead>
+      <tbody id="contrast"></tbody>
+    </table>
+  </div>
+
+  <h2>Status</h2>
+  <div class="tok-grid" id="status"></div>
+
+  <h2>Borders</h2>
+  <div class="tok-grid" id="borders"></div>
+
+  <h2>Typography</h2>
+  <div class="panel">
+    <div class="spec"><span class="lbl">--text-page-title · 600</span>
+      <span style="font-size:var(--text-page-title);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-tight)">Certificate click-clr-012</span></div>
+    <div class="spec"><span class="lbl">--text-section · 600</span>
+      <span style="font-size:var(--text-section);font-weight:var(--weight-semibold)">Gate checklist</span></div>
+    <div class="spec"><span class="lbl">--text-subsection · 600</span>
+      <span style="font-size:var(--text-subsection);font-weight:var(--weight-semibold)">Mutation audit</span></div>
+    <div class="spec"><span class="lbl">--text-body · 400</span>
+      <span style="font-size:var(--text-body)">Every number on this page is produced by execution.</span></div>
+    <div class="spec"><span class="lbl">--text-body-sm · 400</span>
+      <span style="font-size:var(--text-body-sm);color:var(--color-text-secondary)">Survivors are excluded from the denominator and disclosed.</span></div>
+    <div class="spec"><span class="lbl">--text-table · 400</span>
+      <span style="font-size:var(--text-table)">33,459 regression tests · 0 failures</span></div>
+    <div class="spec"><span class="lbl">--text-label · 600 · upper</span>
+      <span style="font-size:var(--text-label);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-text-muted)">Difficulty band</span></div>
+    <div class="spec"><span class="lbl">--text-technical · mono</span>
+      <span style="font-family:var(--font-mono);font-size:var(--text-technical)">cf19179e8e2fd54c601378cec9e0d21bb12b6fb1</span></div>
+    <div class="spec"><span class="lbl">--text-metric · 600</span>
+      <span style="font-size:var(--text-metric);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums">0.84</span></div>
+  </div>
+  <div class="grid c2">
+    <div class="panel"><h3>IBM Plex Sans — interface</h3>
+      <p style="margin:0">ABCDEFGHIJKLM abcdefghijklm 0123456789<br>
+      <span style="font-weight:var(--weight-medium)">Medium 500 · labels and controls</span><br>
+      <span style="font-weight:var(--weight-semibold)">Semibold 600 · headings</span></p></div>
+    <div class="panel"><h3>IBM Plex Mono — technical</h3>
+      <p style="font-family:var(--font-mono);font-size:var(--text-technical);margin:0">
+      ids · hashes · config keys<br>click-clr-012 · 0.8400 · nop=0.0<br>
+      2026-11-28T07:13:13Z</p></div>
+  </div>
+
+  <h2>Spacing</h2>
+  <div class="panel" id="spacing"></div>
+
+  <h2>Radius</h2>
+  <div class="panel"><div class="row" id="radius"></div></div>
+
+  <h2>Elevation</h2>
+  <div class="panel"><div class="row">
+    <div class="elev" style="box-shadow:var(--shadow-sm)">shadow-sm</div>
+    <div class="elev" style="box-shadow:var(--shadow-md)">shadow-md</div>
+    <div class="elev" style="box-shadow:var(--shadow-lg)">shadow-lg</div>
+  </div>
+  <p class="sub" style="margin:var(--space-4) 0 0">Separation is done with
+    hairline borders. Shadow is reserved for real layering: menus, dialogs,
+    toasts. No glow.</p></div>
+
+  <h2>Components on these tokens</h2>
+  <div class="grid c2">
+    <div class="panel">
+      <h3>Controls</h3>
+      <div class="row">
+        <button class="primary">Primary</button>
+        <button>Secondary</button>
+        <button class="danger">Danger</button>
+        <button disabled>Disabled</button>
+      </div>
+      <div class="row" style="margin-top:var(--space-3)">
+        <label class="field">Command
+          <select><option>forge</option><option>calibrate</option></select></label>
+        <label class="field">Task id
+          <input type="text" value="click-clr-012"></label>
+      </div>
+      <div class="row" style="margin-top:var(--space-3)">
+        <span class="chip ok">pass</span>
+        <span class="chip fail">fail</span>
+        <span class="chip warn">not calibrated</span>
+        <span class="chip run">0-32%</span>
+        <span class="chip">neutral</span>
+      </div>
+      <div class="cmd" style="margin-top:var(--space-3)">
+        <span>make regauntlet TASK=click-clr-012</span><button>Copy</button></div>
+    </div>
+    <div class="panel">
+      <h3>Data</h3>
+      <table>
+        <thead><tr><th class="sortable asc">Task</th><th class="sortable">Kill</th><th class="sortable">Matrix</th></tr></thead>
+        <tbody>
+          <tr><td>click-clr-012</td><td>0.84</td><td><span class="chip ok">1.0</span></td></tr>
+          <tr><td>click-clr-007</td><td>1.00</td><td><span class="chip ok">1.0</span></td></tr>
+        </tbody>
+      </table>
+      <div class="meter-row" style="margin-top:var(--space-4)">
+        <div class="lab"><span>LLM spend</span><span>$1.31 of $10.00</span></div>
+        <div class="meter"><span style="width:13%"></span></div>
+      </div>
+      <div class="tax-row"><span class="code">ACCEPTED</span>
+        <div class="bar"><span style="width:77%"></span></div><span class="n">27</span></div>
+      <div class="tax-row neg"><span class="code">LEAKY_SPEC</span>
+        <div class="bar"><span style="width:12%"></span></div><span class="n">3</span></div>
+    </div>
+  </div>
+  <div class="grid c2">
+    <div class="panel"><h3>Verdict equation</h3>
+      <div class="equation"><span class="eq-k">verdict =</span>
+        <span class="term lit">oracle</span><span class="op">∧</span>
+        <span class="term lit">mutation</span><span class="op">∧</span>
+        <span class="term dark">calibration</span></div>
+      <div class="gates">
+        <div class="gate"><span class="chip ok">pass</span>
+          <span class="g-name">mutation_kill</span><span class="g-val">0.840</span>
+          <span class="g-th">&gt;= 0.6</span></div>
+        <div class="gate"><span class="chip fail">fail</span>
+          <span class="g-name">harbor_matrix</span><span class="g-val">0.0 / 1.0</span>
+          <span class="g-th">official</span></div>
+      </div>
+    </div>
+    <div class="panel"><h3>States</h3>
+      <div class="empty">Nothing certified yet.</div>
+      <div class="err" style="margin-top:var(--space-3)">Request failed: 503 on /api/overview</div>
+      <div class="skel" style="margin-top:var(--space-3)"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+
+  <div class="page-foot">
+    <span>INNOFORGE design tokens</span>
+    <span>tokens.css is the only place values are defined</span>
+  </div>
+</div>
+
+<script>
+const cs = getComputedStyle(document.documentElement);
+const tok = (n) => cs.getPropertyValue(n).trim();
+
+/* ---- live contrast maths (WCAG 2.x relative luminance) ---- */
+function rgb(str) {
+  const p = document.createElement("div");
+  p.style.color = str; document.body.append(p);
+  const m = getComputedStyle(p).color.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+  p.remove(); return m;
+}
+const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const lum = (s) => { const [r, g, b] = rgb(s); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); const hi = Math.max(x, y), lo = Math.min(x, y);
+  return (hi + 0.05) / (lo + 0.05); };
+
+const BG = tok("--color-bg"), SURF = tok("--color-surface"), RAISED = tok("--color-surface-raised");
+
+function swatch(name, extra = "") {
+  const v = tok(name);
+  const d = document.createElement("div");
+  d.className = "tok";
+  d.innerHTML = `<div class="sw" style="background:${v}"></div>
+    <div class="tok-meta"><div class="tok-name">${name}</div>
+    <div class="tok-val">${v}${extra}</div></div>`;
+  return d;
+}
+const put = (id, names) => names.forEach((n) =>
+  document.getElementById(id).append(swatch(n)));
+
+put("surfaces", ["--color-bg", "--color-bg-secondary", "--color-nav",
+  "--color-surface", "--color-surface-raised", "--color-surface-sunken",
+  "--color-surface-accent"]);
+put("status", ["--color-success", "--color-warning", "--color-error", "--color-info"]);
+put("borders", ["--color-border", "--color-border-subtle", "--color-border-hover",
+  "--color-border-strong"]);
+
+/* contrast table */
+const rows = [
+  ["--color-text", "body text", 4.5],
+  ["--color-text-secondary", "secondary body text", 4.5],
+  ["--color-text-muted", "muted body text", 4.5],
+  ["--color-accent-text", "links, technical accents", 4.5],
+  ["--color-accent", "FILL ONLY — never text on dark", 3.0],
+  ["--color-success", "status text", 4.5],
+  ["--color-warning", "status text", 4.5],
+  ["--color-error", "status text", 4.5],
+  ["--color-focus-ring", "focus indicator", 3.0],
+  ["--color-border-strong", "control boundary", 3.0],
+];
+const tb = document.getElementById("contrast");
+for (const [name, role, floor] of rows) {
+  const v = tok(name);
+  const rs = [BG, SURF, RAISED].map((bg) => ratio(v, bg));
+  const worst = Math.min(...rs);
+  const cls = worst >= floor ? "pass" : (worst >= floor - 0.5 ? "warn" : "fail");
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><span class="tok-name">${name}</span></td>
+    <td><span class="tok-val">${v}</span></td>` +
+    rs.map((r) => `<td><span class="ratio ${r >= floor ? "pass" : "fail"}">${r.toFixed(2)}</span></td>`).join("") +
+    `<td>${role} <span class="ratio ${cls}">(needs ${floor})</span></td>`;
+  tb.append(tr);
+}
+
+/* spacing + radius specimens */
+const sp = document.getElementById("spacing");
+[1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((i) => {
+  const v = tok(`--space-${i}`);
+  const r = document.createElement("div");
+  r.className = "spec";
+  r.innerHTML = `<span class="lbl">--space-${i} · ${v}</span>
+    <div class="bar" style="width:${v}"></div>`;
+  sp.append(r);
+});
+const rd = document.getElementById("radius");
+[["--radius-xs", "chip"], ["--radius-sm", "control"], ["--radius-md", "surface"],
+ ["--radius-lg", "panel"], ["--radius-xl", "container"]].forEach(([n, use]) => {
+  const d = document.createElement("div");
+  d.className = "radius-demo";
+  d.style.borderRadius = tok(n);
+  d.textContent = `${tok(n)} ${use}`;
+  rd.append(d);
+});
+</script>
+</body>
+</html>

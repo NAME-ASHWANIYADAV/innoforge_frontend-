@@ -1,0 +1,109 @@
+/* ============================================================================
+   Settings page - the only rules the configuration surface needs that the
+   component layer does not already provide: the file/path rows and the
+   measured-versus-ceiling budget meters. Tokens only, no raw colour or size.
+   ========================================================================= */
+
+/* ------------------------------------------------------- file + path rows ---
+   One row per configuration file: its name (selects it), its real path, a
+   copy control, and how many parameters it holds. */
+.cfg-files {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.cfg-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.cfg-file > .btn { flex: none; }
+.cfg-file-path {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.cfg-file-count {
+  flex: none;
+  font-size: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------- budget ceilings ---
+   One tile per configured ceiling: its key and its value, nothing derived.
+   No gauge: /api/budgets measures no figure in the same unit as a ceiling,
+   so there is no honest fraction to fill a rail with. */
+.cfg-status { margin-bottom: var(--space-4); }
+
+.cfg-meters {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.cfg-meter {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+.cfg-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.cfg-meter-key {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.cfg-meter-nums {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-technical);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.cfg-meter-note {
+  margin-top: var(--space-2);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* The one caveat the numbers need: ceilings are per run, measured spend is
+   cumulative, and the console never divides one by the other. */
+.cfg-note {
+  margin: var(--space-3) 0 0;
+  max-width: var(--measure-prose);
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+
+/* --------------------------------------------------------- browser chrome ---
+   The file tabs sit directly above the group picker; the picker keeps the
+   table's own top margin. */
+.cfg-params-head { margin-top: var(--space-7); }
+.cfg-params-head .section-head { margin-top: 0; }
+.cfg-chrome[hidden] { display: none; }
+.cfg-chrome .segmented { margin-bottom: var(--space-4); max-width: 100%; }
+
+@media (max-width: 720px) {
+  .cfg-file { gap: var(--space-2); }
+  .cfg-file-path { flex-basis: 100%; }
+  .cfg-meters { grid-template-columns: minmax(0, 1fr); }
+}

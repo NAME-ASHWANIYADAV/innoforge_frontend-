@@ -4,36 +4,98 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>INNOFORGE console</title>
+<link rel="preload" href="fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="app.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23071626'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='17' fill='%234D9FDC' text-anchor='middle'%3EIF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="onboarding.css">
+<!-- page-scoped styles: each page owns exactly one, tokens only -->
+<link rel="stylesheet" href="pages/workspace.css">
+<link rel="stylesheet" href="pages/pipeline.css">
+<link rel="stylesheet" href="pages/task.css">
+<link rel="stylesheet" href="pages/repos.css">
+<link rel="stylesheet" href="pages/runs.css">
+<link rel="stylesheet" href="pages/claims.css">
+<link rel="stylesheet" href="pages/ledger.css">
+<link rel="stylesheet" href="pages/method.css">
+<link rel="stylesheet" href="pages/settings.css">
+<link rel="stylesheet" href="pages/about.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345A5FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='24' height='24' rx='5' fill='%23080D17' stroke='none'/%3E%3Cpath d='M19.5 15.2V8.8a1.6 1.6 0 0 0-.8-1.38l-5.6-3.2a1.6 1.6 0 0 0-1.6 0l-5.6 3.2A1.6 1.6 0 0 0 5.1 8.8v6.4a1.6 1.6 0 0 0 .8 1.38l5.6 3.2a1.6 1.6 0 0 0 1.6 0l5.6-3.2a1.6 1.6 0 0 0 .8-1.38z'/%3E%3Cpath d='m9.4 12 1.9 1.9 3.4-3.8'/%3E%3C/svg%3E">
+<script>
+  /* Restore the sidebar state before first paint so the shell never jumps. */
+  try {
+    var r = localStorage.getItem("innoforge.rail");
+    if (r === "collapsed") document.documentElement.dataset.rail = "collapsed";
+  } catch (e) { /* storage blocked; expanded is the default */ }
+</script>
 </head>
 <body>
 <div class="shell">
-  <aside class="rail">
-    <a class="brand" href="#/home">
-      <span class="brand-mark">IF</span>
-      <span class="brand-name">INNOFORGE<small>coding task factory</small></span>
-    </a>
-    <p class="brand-line">Built for the Innodata AI Hackathon 2026 &mdash; every task convicted, never trusted.</p>
-    <nav>
-      <a href="#/home" data-nav="home" data-num="01">Workspace</a>
-      <a href="#/pipeline" data-nav="pipeline" data-num="02">Pipeline</a>
-      <a href="#/repos" data-nav="repos" data-num="03">Repositories</a>
-      <a href="#/runs" data-nav="runs" data-num="04">Runs</a>
-      <a href="#/ledger" data-nav="ledger" data-num="05">Ledger</a>
-      <a href="#/claims" data-nav="claims" data-num="06">Claims</a>
-      <a href="#/method" data-nav="method" data-num="07">Method</a>
-      <a href="#/config" data-nav="config" data-num="08">Settings</a>
-    </nav>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <aside class="rail" id="rail" aria-label="Sections">
+    <div class="rail-head">
+      <a class="brand" href="#/home" title="INNOFORGE — Coding Task Factory">
+        <span class="brand-mark" id="brandMark" aria-hidden="true"></span>
+        <span class="brand-text">
+          <span class="brand-name">INNOFORGE</span>
+          <span class="brand-sub">Coding Task Factory</span>
+        </span>
+      </a>
+      <button class="icon-btn rail-collapse" id="railCollapse" type="button"
+              aria-expanded="true" aria-controls="rail"
+              aria-label="Collapse sidebar" title="Collapse sidebar"></button>
+    </div>
+
+    <nav class="rail-nav" id="railNav" aria-label="Main"></nav>
+
     <div class="rail-foot">
       <div id="railJobs" class="rail-jobs"></div>
       <div class="rail-ver" id="railVer"></div>
-      <div class="rail-credit">powered by the GAUNTLET pipeline</div>
     </div>
   </aside>
-  <main id="view" tabindex="-1"></main>
+
+  <div class="frame">
+    <header class="topbar">
+      <button class="icon-btn topbar-menu" id="navOpen" type="button"
+              aria-label="Open navigation" aria-expanded="false" aria-controls="rail"></button>
+      <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+      <div class="topbar-right">
+        <!-- the visible label is hidden below 720px and the kbd hint below
+             420px, so the name is stated here and never disappears -->
+        <button class="search-trigger" id="searchTrigger" type="button"
+                aria-haspopup="dialog" aria-label="Search tasks and sections">
+          <span class="search-trigger-icon" aria-hidden="true"></span>
+          <span class="search-trigger-label">Search tasks</span>
+          <kbd>/</kbd>
+        </button>
+        <a class="topbar-jobs" id="topbarJobs" href="#/runs" hidden></a>
+        <span class="topbar-mode" id="topbarMode" hidden></span>
+      </div>
+    </header>
+
+    <main id="view" tabindex="-1">
+      <div class="page-head" id="pageHead"></div>
+      <div class="page-body" id="pageBody"></div>
+    </main>
+  </div>
 </div>
+<!-- Load order matters and is the whole build system: shell, then components,
+     then the page modules that register into VIEWS, then boot. -->
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="components.js"></script>
+<script src="onboarding.js"></script>
+<script src="pages/workspace.js"></script>
+<script src="pages/pipeline.js"></script>
+<script src="pages/task.js"></script>
+<script src="pages/repos.js"></script>
+<script src="pages/runs.js"></script>
+<script src="pages/claims.js"></script>
+<script src="pages/ledger.js"></script>
+<script src="pages/method.js"></script>
+<script src="pages/settings.js"></script>
+<script src="pages/about.js"></script>
+<script src="boot.js"></script>
 </body>
 </html>
